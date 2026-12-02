@@ -48,7 +48,7 @@
   .pp .pos { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; font-size: 10.5px; font-family: var(--serif); letter-spacing: .1em; opacity: .7; }
 
   /* 牌袋、按钮 */
-  #pouch { position: absolute; z-index: 4; width: 92px; cursor: grab; touch-action: none; transform-origin: 50% 50%; filter: drop-shadow(4px 8px 6px rgba(0,0,0,.5)); transition: transform .2s; }
+  #pouch { position: absolute; z-index: 4; width: 92px; cursor: pointer; -webkit-touch-callout: none; user-select: none; touch-action: none; transform-origin: 50% 50%; filter: drop-shadow(4px 8px 6px rgba(0,0,0,.5)); transition: transform .2s; }
   #pouch img { width: 100%; display: block; pointer-events: none; }
   #pouch.ask img { animation: nudge 1.4s ease-in-out infinite; }
   @keyframes nudge { 50% { transform: rotate(-4deg) scale(1.04); filter: drop-shadow(0 0 10px rgba(255,226,170,.6)); } }
@@ -122,13 +122,26 @@
   .pp.tc.down .back { filter: brightness(.86); }
   .pp.tc.on .back { box-shadow: 0 0 4px rgba(255,246,228,.95), 0 0 14px rgba(255,226,180,.75); }
   .pp.tc .face { object-fit: cover; }
+  .pp.tc.down .in { transition: transform .18s; }
+  .pp.tc.down { touch-action: none; }
+  .pp.tc.on .in { transform: translateY(calc(var(--s) * -.8)); }
   #card .big.tc { width: 72px; height: 124px; }
   #card .big.tc img { left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
-  #deckBtn { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 99px; border: 1px solid rgba(246,238,221,.25); background: rgba(20,24,40,.45);
-             backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; font: 12px var(--serif); letter-spacing: .12em; color: var(--ink); }
-  #deckBtn span { padding: 3px 9px; border-radius: 99px; opacity: .5; }
-  #deckBtn span.on { opacity: 1; background: rgba(232,196,126,.22); color: var(--gold); }
-  body.arranging #deckBtn { opacity: .12; pointer-events: none; }
+  #decks { position: absolute; z-index: 9; display: none; gap: 14px; padding: 10px 14px 8px; border-radius: 16px; background: rgba(14,18,34,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(246,238,221,.18); }
+  #decks.show { display: flex; }
+  #decks a { width: 58px; text-align: center; font: 12px var(--serif); letter-spacing: .12em; opacity: .55; cursor: pointer; user-select: none; }
+  #decks a.on { opacity: 1; color: var(--gold); }
+  #decks img { width: 52px; height: 52px; object-fit: contain; display: block; margin: 0 auto 4px; pointer-events: none; }
+  #plate { position: fixed; z-index: 1; pointer-events: none; display: none; }
+  #plate img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(4px 10px 10px rgba(0,0,0,.45)); }
+  body.runes #plate.on { display: block; }
+  body.arranging #plate { opacity: .12; }
+  #field.sliding .pp.tc.down { transition: none; }
+  .pp.drawn { touch-action: none; }
+  .pp.drag { transition: none; z-index: 6; }
+  .pp.drag .in { transform: scale(1.06); }
+  #menu.show { display: flex; gap: 26px; align-items: flex-start; }
+  #menu .l2 { max-height: 62vh; overflow-y: auto; padding-right: 6px; border-left: 1px solid rgba(246,238,221,.15); padding-left: 16px; }
 
   .toast { position: fixed; z-index: 20; left: 50%; top: 45%; transform: translateX(-50%); background: rgba(8,8,16,.8); padding: 8px 16px; border-radius: 99px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   .toast.on { opacity: 1; }
@@ -137,10 +150,11 @@
 <body>
 <div id="table"></div>
 <div id="props"></div>
+<div id="plate"><img alt=""></div>
 <div id="field"></div>
 <div id="qline" class="glow"></div>
 <div id="pouch"><img src="table/pouch-black.webp" alt=""></div>
-<button id="deckBtn" aria-label="换牌"><span data-d="runes">卢恩</span><span data-d="tarot">塔罗</span></button>
+<div id="decks"></div>
 
 <!-- 翻开：一颗四芒星套一圈 -->
 <button class="ic" id="go" aria-label="翻开"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="26" fill="none" stroke="#fff6e6" stroke-width="1.4" opacity=".8"/><path d="M29 12 L32.5 25.5 L46 29 L32.5 32.5 L29 46 L25.5 32.5 L12 29 L25.5 25.5 Z" fill="#fff6e6"/></svg></button>
@@ -195,6 +209,8 @@ const COURT = ["王牌", "二", "三", "四", "五", "六", "七", "八", "九",
 const TSPREADS = {
   t1: { name: "单张", pos: ["这张牌"] },
   t3: { name: "三张", pos: ["过去", "现在", "未来"] },
+  seasons: { name: "四季牌阵", pos: ["春", "夏", "秋", "冬"] },
+  year12: { name: "十二月年运", pos: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"] },
   celtic: { name: "凯尔特十字", pos: ["此刻", "横在前面的", "根", "刚过去的", "想要的", "不久之后", "你自己", "身边的", "希望与害怕", "会走到"] },
 };
 const DECK_KEY = "runes-deck";
@@ -220,7 +236,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 let mode = "free", upOnly = false, blank = true, question = "";
 let pearls = [];   // {el, k, seed, rot, tilt, rev, x, y, on, drawn, pos}
 let drawnCount = 0, round = 0, seq = 0, drawnBottom = 0;   // round：第几轮；每轮翻开的排成一行，轮与轮之间一道细线
-const S = () => Math.max(48, Math.min(70, Math.min(innerWidth, innerHeight) * .14)) * (deck === "tarot" ? .6 : 1);
+const S = () => Math.max(48, Math.min(70, Math.min(innerWidth, innerHeight) * .14)) * (deck === "tarot" ? 1 : 1);
 
 function cardHTML(p, open) {
   const f = open ? `<img class="face" src="${G}tarot/${p.k}.webp" style="transform:rotate(${p.rev ? 180 : 0}deg)">` : `<div class="back"></div>`;
@@ -233,7 +249,7 @@ function pearlHTML(p, open) {
 }
 
 // 桌上能放珍珠的区域：避开顶上翻开的那排、底下牌袋和按钮
-function area() { const W = innerWidth, H = innerHeight, s = S(); return { x0: s * .9, x1: W - s * .9, y0: Math.min(H - 120 - s * 2.5, Math.max(H * .27, drawnBottom + s * .4)) + s * .5, y1: H - 120 - s * .5 }; }
+function area() { const W = innerWidth, H = innerHeight, s = S(); return { x0: s * .9, x1: W - s * .9, y0: Math.min(H - 120 - s * 2.5, Math.max(H * .27, (plateBox() ? plateBox().y + plateBox().h : drawnBottom) + s * .4)) + s * .5, y1: H - 120 - s * .5 }; }
 function spots(n) {
   const a = area(), out = [], s = S();
   for (let i = 0; i < n; i++) {
@@ -258,13 +274,28 @@ function build() {
     const el = document.createElement("div"); el.className = "pp down" + (deck === "tarot" ? " tc" : "");
     const p = { el, k, seed: seeds[i % NP], rot: Math.floor(Math.random() * 360), tilt: Math.floor(Math.random() * 21) - 10, rev: false, on: false, drawn: false, pos: "" };
     el.innerHTML = pearlHTML(p, false); el.style.setProperty("--s", S() + "px");
-    el.onclick = () => tap(p);
+    el.onclick = () => { if (!isT(p.k) && !p.drawn) tap(p); };
     $("field").appendChild(el); pearls.push(p);
   });
   const o = pouchXY(); pearls.forEach((p) => put(p, o.x, o.y));
   requestAnimationFrame(() => requestAnimationFrame(scatter));
 }
+// 12-02 她要的：塔罗不撒满桌，叠成一把扇子放在下面；扇子比屏幕长，左右滑着看
+let fanOff = 0;
+const fanTop = () => innerHeight - 168 - S() * 1.72;
+function fan(instant) {
+  const free = pearls.filter((p) => !p.drawn), n = free.length, W = innerWidth, H = innerHeight, s = S();
+  const step = s * .46, span = Math.max(0, n - 1) * step, R = W * 1.3, baseY = H - 168 - s * .86;
+  const maxOff = Math.max(0, (span - (W - s * 1.4)) / 2); fanOff = Math.max(-maxOff, Math.min(maxOff, fanOff));
+  free.forEach((p, i) => {
+    const a = Math.max(-1.3, Math.min(1.3, (-span / 2 + i * step + fanOff) / R));
+    const go = () => put(p, W / 2 + R * Math.sin(a), baseY + R * (1 - Math.cos(a)), a * 180 / Math.PI);
+    if (instant) go(); else { p.on = false; p.el.classList.remove("on"); setTimeout(go, i * 6); }
+  });
+  if (!instant) updateBtns();
+}
 function scatter() {
+  if (deck === "tarot") return fan();
   const free = pearls.filter((p) => !p.drawn), sp = spots(free.length);
   free.forEach((p, i) => { p.on = false; p.el.classList.remove("on"); setTimeout(() => put(p, sp[i].x, sp[i].y, Math.random() * 360), i * 18); });
   updateBtns();
@@ -283,33 +314,65 @@ function tap(p) {
   if (!p.on && pearls.filter((q) => q.on).length >= limit()) { toast(mode === "free" ? "" : `这个阵只要 ${SP()[mode].pos.length} ${UNIT()}`); return; }
   p.on = !p.on; p.el.classList.toggle("on", p.on); updateBtns();
 }
-// 翻开的按轮排：一轮一行（太多就折行），轮与轮之间画一道细线
-function layout() {
-  const rounds = [...new Set(pearls.filter((p) => p.drawn).map((p) => p.round))].sort((a, b) => a - b);
-  const top0 = (question && mode !== "free" ? 86 : 58), maxH = innerHeight * .42;
-  // 轮次多了就把翻开的珍珠缩小、行距收紧，整块不超过屏幕上面四成
-  let plan;
-  for (let f = .82; f >= .4; f -= .04) {
-    const s0 = S() * f * (deck === "tarot" ? 1.7 : 1), gap = s0 * 1.2, perRow = Math.max(1, Math.floor((innerWidth - 50) / gap)), rowH = s0 * HR() + (mode === "free" ? s0 * .14 : 24), ruleH = Math.max(9, s0 * .28);
-    let y = top0; const pos = [], rules = [];
-    rounds.forEach((r, ri) => {
-      const ps = pearls.filter((p) => p.drawn && p.round === r).sort((a, b) => mode === "free" ? a.seq - b.seq : a.pi - b.pi);
-      for (let k = 0; k < ps.length; k += perRow) {
-        const row = ps.slice(k, k + perRow), x0 = innerWidth / 2 - (row.length - 1) * gap / 2;
-        row.forEach((p, c) => pos.push([p, x0 + c * gap, y + s0 * HR() / 2])); y += rowH;
+// 12-02：翻开的不再一排一排排到上面。落在桌子空的地方（卢恩落在托盘上），之后按住就能拖
+function layout() { $("rules").innerHTML = ""; drawnBottom = 0; }
+const dS = () => S() * (deck === "tarot" ? 1.15 : .82);
+function landing(n) {
+  const W = innerWidth, d = dS(), tall = d * HR(), old = pearls.filter((p) => p.drawn && p.x != null), out = [];
+  if (deck !== "tarot") {
+    const b = plateBox(), z = b ? { x0: b.x + b.w * .17, x1: b.x + b.w * .83, y0: b.y + b.h * .22, y1: b.y + b.h * .78 } : { x0: d, x1: W - d, y0: 70, y1: innerHeight * .27 };
+    for (let i = 0; i < n; i++) {
+      let best = null, bd = -1;
+      for (let t = 0; t < 60; t++) {
+        const x = z.x0 + Math.random() * (z.x1 - z.x0), y = z.y0 + Math.random() * (z.y1 - z.y0);
+        const dd = Math.min(1e9, ...[...old, ...out].map((o) => Math.hypot(o.x - x, o.y - y)));
+        if (dd > bd) { bd = dd; best = { x, y }; } if (dd > d * 1.3) break;
       }
-      if (ri < rounds.length - 1) { rules.push(y + ruleH / 2 - rowH * .1); y += ruleH; }
-    });
-    plan = { s0, pos, rules, y };
-    if (y - top0 <= maxH) break;
+      out.push(best);
+    }
+    return out;
   }
-  plan.pos.forEach(([p, x, y]) => { p.el.style.setProperty("--s", plan.s0 + "px"); put(p, x, y); });
-  $("rules").innerHTML = plan.rules.map((t) => `<i style="top:${t}px"></i>`).join("");
-  drawnBottom = rounds.length ? plan.y : 0;
-  const a = area(), free = pearls.filter((p) => !p.drawn && p.y < a.y0 - S() * .2);
-  if (free.length) { const sp = spots(free.length); free.forEach((p, i) => put(p, sp[i].x, sp[i].y, Math.random() * 360)); }
+  const gap = d * 1.12, per = Math.max(1, Math.floor((W - 24) / gap)), rows = Math.ceil(n / per), rowH = tall + 22, top = 60 + (question && mode !== "free" ? 26 : 0), bot = fanTop() - 12;
+  const mid = (top + bot) / 2, blockH = rows * rowH, hit = (y0) => old.some((o) => o.y > y0 - tall * .5 && o.y < y0 + blockH - 22 + tall * .5);
+  let y0 = mid - blockH / 2;
+  for (let k = 1; k < 12 && hit(y0); k++) { const c = mid - blockH / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * rowH; if (c >= top && c + blockH <= bot + rowH * .3) y0 = c; }
+  for (let i = 0; i < n; i++) { const r = Math.floor(i / per), inRow = Math.min(per, n - r * per), c = i - r * per; out.push({ x: W / 2 + (c - (inRow - 1) / 2) * gap, y: y0 + r * rowH + tall / 2 }); }
+  return out;
 }
-function flip() {
+let g = null;
+$("field").addEventListener("pointerdown", (e) => {
+  const el = e.target.closest(".pp"), p = el && pearls.find((q) => q.el === el); if (!p) return;
+  if (!p.drawn && !isT(p.k)) return;   // 桌上没翻开的珍珠还是点一下
+  e.preventDefault();
+  g = { p, id: e.pointerId, x0: e.clientX, y0: e.clientY, px: p.x, py: p.y, off: fanOff, moved: false, kind: p.drawn ? "move" : "fan" };
+});
+addEventListener("pointermove", (e) => {
+  if (!g || e.pointerId !== g.id) return;
+  const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (!g.moved) {
+    if (Math.hypot(dx, dy) < 8) return; g.moved = true;
+    if (g.kind === "fan") g.kind = -dy > Math.abs(dx) ? "pull" : "slide";
+    if (g.kind === "slide") $("field").classList.add("sliding"); else g.p.el.classList.add("drag");
+  }
+  if (g.kind === "slide") { fanOff = g.off + dx; fan(true); }
+  else if (g.kind === "pull") put(g.p, e.clientX, e.clientY - S() * .5, 0);
+  else put(g.p, g.px + dx, g.py + dy, 0);
+});
+function gEnd(e) {
+  if (!g || e.pointerId !== g.id) return; const { p, kind, moved } = g; g = null;
+  $("field").classList.remove("sliding"); p.el.classList.remove("drag");
+  if (!moved) return tap(p);
+  if (kind === "pull") {
+    if (e.clientY > fanTop() + S() * .3) return fan();
+    if (mode !== "free" && !question) { toast("先点牌袋，写下问题"); $("pouch").classList.add("ask"); return fan(); }
+    if (limit() < 1) { toast(`这个阵只要 ${SP()[mode].pos.length} ${UNIT()}`); return fan(); }
+    pearls.forEach((q) => { q.on = false; q.el.classList.remove("on"); }); p.on = true;
+    return flip({ x: p.x, y: p.y });
+  }
+  if (kind === "move") { put(p, Math.max(10, Math.min(innerWidth - 10, p.x)), Math.max(30, Math.min(innerHeight - 30, p.y)), 0); }
+}
+addEventListener("pointerup", gEnd); addEventListener("pointercancel", gEnd);
+function flip(at) {
   const chosen = pearls.filter((p) => p.on); if (!chosen.length) return;
   if (mode === "free") round++; else if (!inRound().length) round++;
   const used = new Set(inRound().map((p) => p.pi));
@@ -321,7 +384,9 @@ function flip() {
     else { let k = 0; while (used.has(k)) k++; used.add(k); p.pi = k; p.pos = SP()[mode].pos[k]; }
     p.el.innerHTML = pearlHTML({ ...p, pos: "" }, false);
   });
-  layout();
+  const sp = at && at.x != null ? [at] : landing(chosen.length);
+  chosen.forEach((p, j) => { p.el.style.setProperty("--s", dS() + "px"); put(p, sp[j].x, sp[j].y, 0); });
+  if (deck === "tarot") setTimeout(fan, 400);   // 抽走的空位合拢
   chosen.forEach((p, j) => setTimeout(() => {
     p.el.classList.add("flip"); setTimeout(() => { p.el.innerHTML = pearlHTML(p, true); requestAnimationFrame(() => p.el.classList.remove("flip")); }, 230);
   }, 520 + j * 160));
@@ -335,7 +400,7 @@ function putOne(p) {
   p.drawn = false; p.rev = false; p.pos = ""; p.on = false; drawnCount--;
   p.el.classList.remove("drawn"); p.el.classList.add("down"); p.el.style.setProperty("--s", S() + "px"); p.el.innerHTML = pearlHTML(p, false);
   const o = pouchXY(); put(p, o.x, o.y);
-  setTimeout(() => { layout(); const sp = spots(1)[0]; put(p, sp.x, sp.y, Math.random() * 360); }, 480);
+  setTimeout(() => { layout(); if (deck === "tarot") return fan(); const sp = spots(1)[0]; put(p, sp.x, sp.y, Math.random() * 360); }, 480);
   if (mode === "free") stashFree(); else saveSpread();
   updateBtns();
 }
@@ -343,56 +408,44 @@ function updateBtns() {
   $("go").classList.toggle("show", pearls.some((p) => p.on));
 }
 
-// 牌袋
-// 牌袋：跟摆件一样能拖、两指转和缩放，摆法记住；轻点才算洗牌/写问题
-const POUCH_KEY = "runes3-pouch";
-let pz = (() => { try { return JSON.parse(localStorage.getItem(POUCH_KEY)); } catch { return null; } })();
+// 牌袋（12-02 改）：固定在下面正中，不拖了。点一下洗牌/写问题，按住半秒弹出换牌
+const DECKS = [["runes", "卢恩", "table/pouch-black.webp"], ["tarot", "塔罗", "table/pouch-tarot.webp"]];   // 以后雷诺曼、神谕卡往这里加
+const pouchImg = () => DECKS.find((d) => d[0] === deck)[2];
+let pz = { x: 0, y: 0, s: 1 };
 function placePouch() {
-  const p = $("pouch"); if (!pz) pz = { x: 18 + 46, y: innerHeight - 26 - 46, s: 1, r: 0, fx: null, fy: null };
-  if (pz.fx != null) { pz.x = pz.fx * innerWidth; pz.y = pz.fy * innerHeight; }
-  pz.x = Math.max(30, Math.min(innerWidth - 30, pz.x)); pz.y = Math.max(30, Math.min(innerHeight - 30, pz.y));
-  p.style.left = (pz.x - 46) + "px"; p.style.top = (pz.y - 46) + "px"; p.style.transform = `rotate(${pz.r}deg) scale(${pz.s})`;
-  const b = $("deckBtn"), bw = b.offsetWidth || 96, up = pz.y - 46 * pz.s - 34;
-  b.style.left = Math.max(6, Math.min(innerWidth - bw - 6, pz.x - bw / 2)) + "px";
-  b.style.top = (up > 8 ? up : pz.y + 46 * pz.s + 6) + "px";
+  const p = $("pouch"); pz.x = innerWidth / 2; pz.y = innerHeight - 26 - 46;
+  p.style.left = (pz.x - 46) + "px"; p.style.top = (pz.y - 46) + "px"; p.style.transform = "";
+  p.querySelector("img").src = pouchImg(); $("ret").querySelector("img").src = pouchImg();
+  document.body.classList.toggle("runes", deck === "runes"); placePlate();
 }
-function deckLabel() { document.querySelectorAll("#deckBtn span").forEach((e) => e.classList.toggle("on", e.dataset.d === deck)); }
+function deckLabel() {}
+function openDecks() {
+  const d = $("decks");
+  d.innerHTML = DECKS.map(([k, n, img]) => `<a data-d="${k}" class="${k === deck ? "on" : ""}"><img src="${img}" alt="">${n}</a>`).join("");
+  d.classList.add("show");
+  const w = d.offsetWidth, h = d.offsetHeight;
+  d.style.left = Math.max(8, Math.min(innerWidth - w - 8, pz.x - w / 2)) + "px"; d.style.top = (pz.y - 46 - h - 10) + "px";
+}
+$("decks").onclick = (e) => { const a = e.target.closest("a"); $("decks").classList.remove("show"); if (a) setDeck(a.dataset.d); };
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#decks, #pouch")) $("decks").classList.remove("show"); });
 function setDeck(d) {
   if (d === deck) return;
   const go = () => {
     deck = d; localStorage.setItem(DECK_KEY, d); localStorage.removeItem(DRAFT_KEY);
     spreadId = ""; mode = "free"; question = ""; closeCard(); showQ(); $("pouch").classList.remove("ask"); $("menu").classList.remove("show");
-    build(); renderMenu(); deckLabel(); toast(d === "tarot" ? "换成塔罗了" : "换回卢恩了");
+    placePouch(); build(); renderMenu(); toast("换成" + DECKS.find((x) => x[0] === d)[1] + "了");
   };
   mode === "free" && pearls.some((p) => p.drawn) ? askSave(go) : go();
 }
-$("deckBtn").onclick = () => setDeck(deck === "tarot" ? "runes" : "tarot");
-function savePouch() { pz.fx = pz.x / innerWidth; pz.fy = pz.y / innerHeight; localStorage.setItem(POUCH_KEY, JSON.stringify(pz)); }
-const ptr = new Map(); let pd = null;
-const snapP = () => [...ptr.values()].map((v) => ({ ...v }));
-function pdStart() { pd = { st: snapP(), x: pz.x, y: pz.y, s: pz.s, r: pz.r, moved: pd ? pd.moved : false }; }
-$("pouch").addEventListener("pointerdown", (e) => { $("pouch").setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); pdStart(); });
-$("pouch").addEventListener("pointermove", (e) => {
-  if (!pd || !ptr.has(e.pointerId)) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  const now = [...ptr.values()], st = pd.st;
-  if (now.length >= 2 && st.length >= 2) {
-    const d0 = Math.hypot(st[1].x - st[0].x, st[1].y - st[0].y), d1 = Math.hypot(now[1].x - now[0].x, now[1].y - now[0].y);
-    const a0 = Math.atan2(st[1].y - st[0].y, st[1].x - st[0].x), a1 = Math.atan2(now[1].y - now[0].y, now[1].x - now[0].x);
-    pz.s = Math.max(.5, Math.min(2.5, pd.s * d1 / (d0 || 1))); pz.r = pd.r + (a1 - a0) * 180 / Math.PI; pd.moved = true;
-  } else {
-    const dx = now[0].x - st[0].x, dy = now[0].y - st[0].y;
-    if (Math.hypot(dx, dy) > 6) pd.moved = true;
-    if (pd.moved) { pz.x = pd.x + dx; pz.y = pd.y + dy; }
-  }
-  placePouch();
+let hold = null;
+$("pouch").addEventListener("contextmenu", (e) => e.preventDefault());
+$("pouch").addEventListener("pointerdown", (e) => {
+  e.preventDefault(); clearTimeout(hold?.t);
+  hold = { x: e.clientX, y: e.clientY, long: false, t: setTimeout(() => { hold.long = true; navigator.vibrate?.(15); openDecks(); }, 500) };
 });
-function pdEnd(e) {
-  if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId);
-  if (ptr.size) { pdStart(); return; }
-  const tapped = pd && !pd.moved; pd = null;
-  if (tapped) pouchTap(); else savePouch();
-}
-$("pouch").addEventListener("pointerup", pdEnd); $("pouch").addEventListener("pointercancel", pdEnd);
+$("pouch").addEventListener("pointermove", (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 12) { clearTimeout(hold.t); hold = null; } });
+$("pouch").addEventListener("pointerup", () => { if (!hold) return; clearTimeout(hold.t); const tapped = !hold.long; hold = null; if (tapped) pouchTap(); });
+$("pouch").addEventListener("pointercancel", () => { if (hold) clearTimeout(hold.t); hold = null; });
 async function pouchTap() {
   askMotion();
   if (mode === "free") return wash();
@@ -406,7 +459,7 @@ $("q").addEventListener("blur", () => {
   const fresh = v !== question; question = v; showQ();
   if (fresh) { spreadId = ""; pearls.filter((p) => p.drawn).forEach(undraw); drawnCount = 0; layout(); wash(); }
 });
-function showQ() { const e = $("qline"); e.textContent = question; e.style.top = "52px"; e.style.display = question && mode !== "free" ? "block" : "none"; }
+function showQ() { const e = $("qline"); e.textContent = question; e.style.top = "52px"; e.style.display = question && mode !== "free" ? "block" : "none"; placePlate(); }
 
 // 摇一摇
 let motionAsked = false, lastShake = 0;
@@ -421,26 +474,46 @@ addEventListener("devicemotion", (e) => {
 });
 
 // 菜单
+let menuSec = "draw";
+const PLATES = [["oval", "丝绒椭圆"], ["walnut", "胡桃木方盘"], ["none", "不放"]];
 function renderMenu() {
+  const l1 = (id, name, on) => `<a data-s="${id}" class="${on ? "on" : ""}">${name}</a>`;
+  if (deck !== "runes" && menuSec === "plate") menuSec = "draw";
   const it = (id, name) => `<a data-m="${id}" class="${mode === id ? "on" : ""}">${name}</a>`;
-  $("menu").innerHTML = it("free", "随手抽") + `<div class="h">牌阵</div>` + Object.entries(SP()).map(([id, s]) => it(id, s.name)).join("") +
-    (deck === "tarot" ? `<div class="h">牌</div><a data-o="up" class="${upOnly ? "on" : ""}">只读正位</a>`
-      : `<div class="h">珍珠</div><a data-o="up" class="${upOnly ? "on" : ""}">只读正位</a><a data-o="blank" class="${blank ? "on" : ""}">放空白符</a>`) +
-    `<div class="h">桌子</div>` + [["sea", "深海"], ["night", "夜"], ["dusk", "暮紫"], ["moss", "苔绿"]].map(([c, n]) => `<a data-c="${c}" class="${cloth() === c ? "on" : ""}">${n}</a>`).join("") +
-    `<a data-o="arrange">摆设</a><div class="h">书</div><a data-o="book">影子书</a>${deck === "tarot" ? "" : `<a data-o="learn">认符</a>`}`;
+  const sub = {
+    draw: it("free", "自由模式") + Object.entries(SP()).map(([id, s]) => it(id, s.name)).join("") + (deck === "runes" ? `<a data-o="blank" class="${blank ? "on" : ""}">放空白符</a>` : ""),
+    cloth: [["sea", "深海"], ["night", "夜"], ["dusk", "暮紫"], ["moss", "苔绿"]].map(([c, n]) => `<a data-c="${c}" class="${cloth() === c ? "on" : ""}">${n}</a>`).join(""),
+    plate: PLATES.map(([k, n]) => `<a data-t="${k}" class="${plate() === k ? "on" : ""}">${n}</a>`).join(""),
+  };
+  $("menu").innerHTML = `<div class="l1">` + l1("draw", "抽牌", menuSec === "draw") + l1("cloth", "桌布", menuSec === "cloth") + (deck === "runes" ? l1("plate", "托盘", menuSec === "plate") : "") +
+    `<a data-o="arrange">装饰</a><a data-o="up" class="${upOnly ? "on" : ""}">只读正位</a></div><div class="l2">${sub[menuSec] || ""}</div>`;
 }
 $("menuBtn").onclick = () => { renderMenu(); $("menu").classList.toggle("show"); };
 $("menu").onclick = (e) => {
   const a = e.target.closest("a"); if (!a) return;
+  if (a.dataset.s) { menuSec = a.dataset.s; return renderMenu(); }
   if (a.dataset.m) { if (a.dataset.m !== mode && mode === "free" && pearls.some((p) => p.drawn)) { $("menu").classList.remove("show"); return askSave(() => { spreadId = ""; localStorage.removeItem(DRAFT_KEY); mode = a.dataset.m; question = ""; showQ(); build(); renderMenu(); $("pouch").classList.add("ask"); }); } spreadId = ""; mode = a.dataset.m; question = ""; $("menu").classList.remove("show"); showQ(); build(); if (mode !== "free") $("pouch").classList.add("ask"); else $("pouch").classList.remove("ask"); }
   if (a.dataset.c) setCloth(a.dataset.c);
+  if (a.dataset.t) setPlate(a.dataset.t);
   if (a.dataset.o === "arrange") return arrange(true);
-  if (a.dataset.o === "book" || a.dataset.o === "learn") { const go = () => location.href = a.dataset.o === "book" ? "book.html" : "runes-classic.html#learn"; return mode === "free" && pearls.some((p) => p.drawn) ? ($("menu").classList.remove("show"), askSave(go)) : go(); }
   if (a.dataset.o === "up") upOnly = !upOnly;
   if (a.dataset.o === "blank") { blank = !blank; build(); }
   renderMenu();
 };
-
+// ── 托盘：只给卢恩，翻开的珍珠落在上面 ──
+const PLATE_KEY = "runes-plate";
+function plate() { return localStorage.getItem(PLATE_KEY) || "oval"; }
+function setPlate(k) { localStorage.setItem(PLATE_KEY, k); placePlate(); }
+function plateBox() {
+  if (deck !== "runes" || plate() === "none") return null;
+  const W = innerWidth, H = innerHeight, w = Math.min(W * .88, 560), h = w / 1.5, top = (question && mode !== "free" ? 84 : 58);
+  return { x: (W - w) / 2, y: top, w, h };
+}
+function placePlate() {
+  const el = $("plate"), b = plateBox(); el.classList.toggle("on", !!b); if (!b) return;
+  el.querySelector("img").src = `table/plate-${plate()}.webp`;
+  Object.assign(el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+}
 
 // ── 桌布 ──
 const CLOTH_KEY = "runes-cloth";
@@ -652,10 +725,10 @@ $("send").onclick = async () => {
   try { const r = await api("/api/runes/ask", { note }); toast(r.busy ? "叫过了，我说完手上这句就来" : "叫过了，回聊天看我"); } catch (e) { toast("没叫到：" + e.message); }
 };
 
-$("go").onclick = flip;
-addEventListener("resize", () => { placePouch(); pearls.forEach((p) => p.el.style.setProperty("--s", (p.drawn ? S() * .82 : S()) + "px")); layout(); scatter(); });
+$("go").onclick = () => flip();
+addEventListener("resize", () => { placePouch(); pearls.forEach((p) => p.el.style.setProperty("--s", (p.drawn ? dS() : S()) + "px")); placePlate(); scatter(); });
 setCloth(cloth(), true); loadLay(); pullRemote();
-deckLabel(); placePouch(); build(); leftover();
+placePouch(); build(); leftover();
 </script>
 </body>
 </html>
