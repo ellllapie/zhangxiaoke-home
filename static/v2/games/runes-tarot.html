@@ -53,6 +53,9 @@
   /* 牌袋、按钮 */
   #pouch { position: absolute; z-index: 4; width: 92px; cursor: pointer; -webkit-touch-callout: none; user-select: none; touch-action: none; transform-origin: 50% 50%; filter: drop-shadow(4px 8px 6px rgba(0,0,0,.5)); transition: transform .2s; }
   #pouch img { width: 100%; display: block; pointer-events: none; }
+  /* 12-02 换牌：牌袋右上角拴着一个小牌子，点它换（长按会被手机选字抢走，不用了） */
+  #tag { position: absolute; right: -6px; top: 2px; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(14,18,34,.82); border: 1px solid rgba(232,200,130,.7); color: var(--gold); font: 13px/1 var(--serif); box-shadow: 0 2px 5px rgba(0,0,0,.45); cursor: pointer; }
+  #tag::before { content: ""; position: absolute; left: -9px; top: 16px; width: 10px; height: 1px; background: rgba(232,200,130,.6); transform: rotate(-25deg); }
   #pouch.ask img { animation: nudge 1.4s ease-in-out infinite; }
   @keyframes nudge { 50% { transform: rotate(-4deg) scale(1.04); filter: drop-shadow(0 0 10px rgba(255,226,170,.6)); } }
   .ic { position: absolute; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 0; background: none; cursor: pointer; padding: 0; display: none; }
@@ -156,7 +159,7 @@
 <div id="plate"><img alt=""></div>
 <div id="field"></div>
 <div id="qline" class="glow"></div>
-<div id="pouch"><img src="table/pouch-black.webp" alt=""></div>
+<div id="pouch"><img src="table/pouch-black.webp" alt=""><a id="tag" title="换一副">⇄</a></div>
 <div id="decks"></div>
 
 <!-- 翻开：一颗四芒星套一圈 -->
@@ -444,13 +447,9 @@ let hold = null;
 $("pouch").addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); });
 document.addEventListener("selectstart", (e) => { if (!e.target.closest?.("input, textarea")) e.preventDefault(); });
-$("pouch").addEventListener("pointerdown", (e) => {
-  e.preventDefault(); clearTimeout(hold?.t);
-  hold = { x: e.clientX, y: e.clientY, long: false, t: setTimeout(() => { hold.long = true; navigator.vibrate?.(15); openDecks(); }, 500) };
-});
-$("pouch").addEventListener("pointermove", (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 12) { clearTimeout(hold.t); hold = null; } });
-$("pouch").addEventListener("pointerup", () => { if (!hold) return; clearTimeout(hold.t); const tapped = !hold.long; hold = null; if (tapped) pouchTap(); });
-$("pouch").addEventListener("pointercancel", () => { if (hold) clearTimeout(hold.t); hold = null; });
+$("pouch").addEventListener("pointerdown", (e) => { e.preventDefault(); hold = e.target.closest("#tag") ? "tag" : "tap"; });
+$("pouch").addEventListener("pointerup", (e) => { const h = hold; hold = null; if (h === "tag") { $("decks").classList.contains("show") ? $("decks").classList.remove("show") : openDecks(); } else if (h === "tap") pouchTap(); });
+$("pouch").addEventListener("pointercancel", () => { hold = null; });
 async function pouchTap() {
   askMotion();
   if (mode === "free") return wash();
