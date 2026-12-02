@@ -8,6 +8,9 @@
   :root { --ink: #f6eedd; --soft: rgba(246,238,221,.6); --gold: #e8c47e; --serif: "Songti SC", "Noto Serif SC", serif; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: -apple-system, "PingFang SC", sans-serif; -webkit-tap-highlight-color: transparent; background: #0c1428; }
+  /* 12-02 长按牌袋时 iPhone 会选中字、弹出拷贝查询，整张桌子不让选字，只有输入框能 */
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   #table { position: fixed; inset: 0; z-index: 0; background: #14223f center / cover no-repeat; }
   #table::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0,0,0,.42) 100%); }
   #props { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
@@ -439,6 +442,8 @@ function setDeck(d) {
 }
 let hold = null;
 $("pouch").addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); });
+document.addEventListener("selectstart", (e) => { if (!e.target.closest?.("input, textarea")) e.preventDefault(); });
 $("pouch").addEventListener("pointerdown", (e) => {
   e.preventDefault(); clearTimeout(hold?.t);
   hold = { x: e.clientX, y: e.clientY, long: false, t: setTimeout(() => { hold.long = true; navigator.vibrate?.(15); openDecks(); }, 500) };
