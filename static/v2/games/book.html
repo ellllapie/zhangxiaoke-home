@@ -23,6 +23,7 @@ h2{margin:0 0 .3em;font-size:clamp(18px,4.8vw,26px);letter-spacing:.04em;line-he
 .st{width:64px;text-align:center;font:11px/1.4 system-ui;opacity:.9}
 .st .pe{position:relative;width:58px;height:58px;margin:0 auto 3px}
 .st .pe img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.st .pe.tc{width:40px;height:69px}.st .pe.tc img{left:0;top:0;width:100%;height:100%;object-fit:cover;border-radius:3px;box-shadow:0 2px 4px rgba(0,0,0,.25)}
 .st .pe .pl{width:100%;height:100%;object-fit:contain}.st .pe .gl{height:62%}
 .pill{font:12px system-ui;border:1px solid rgba(74,58,44,.35);background:transparent;color:inherit;border-radius:12px;padding:3px 10px;margin:0 4px 6px 0;cursor:pointer}
 .pill.on{background:#4a3a2c;color:#f3ead8}
@@ -61,7 +62,7 @@ textarea{min-height:12em;resize:vertical}
 <div class="nav" id="nav"></div>
 <div id="cloth"></div>
 <div id="toast"></div>
-<script src="runes-base.js"></script>
+<script src="runes-base.js"></script><script src="tarot-base.js"></script>
 <script>
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
@@ -78,8 +79,9 @@ async function cached(path,key){
 }
 
 // ── 数据 ──
-const CN={};(window.RUNES_BASE||[]).forEach((b)=>CN[b.latin]=b.cn);
-const SPREAD={odin:"奥丁单符",norn:"诺伦三符",cross:"十字",cast:"撒符",free:"随手抽"};
+const CN={};(window.RUNES_BASE||[]).forEach((b)=>CN[b.latin]=b.cn);(window.TAROT||[]).forEach((t)=>CN[t[0]]=t[1]);
+const isT=(k)=>/^(m\d\d|(wands|cups|swords|pents)\d\d)$/.test(k||"");
+const SPREAD={odin:"奥丁单符",norn:"诺伦三符",cross:"十字",cast:"撒符",free:"随手抽",t1:"塔罗单张",t3:"塔罗三张",celtic:"凯尔特十字"};
 const INTENT={protection:"保护",love:"爱",prosperity:"丰盛",healing:"疗愈",purification:"净化",divination:"占卜",courage:"勇气",peace:"平静",creativity:"创造",luck:"好运",banishing:"驱逐",wisdom:"智慧",grounding:"扎根",beauty:"美",success:"成功",sleep:"睡眠",fertility:"生育",communication:"沟通",money:"金钱"};
 const KIND={herb:"草药",crystal:"水晶",color:"颜色"};
 const D={runes:null,notes:null,recipes:null,lib:null};
@@ -90,7 +92,7 @@ const save=()=>{try{localStorage.setItem("bos.st",JSON.stringify({ch:st.ch,fold:
 
 function fmt(at){const d=new Date(at);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
 function subs(){ // 当前章节的条目：[id, 名字]
-  if(st.ch==="占卜")return D.runes?D.runes.map((r)=>[r.id,`${fmt(r.at).split(" ")[0]} ${SPREAD[r.spread]||"卢恩"}`]):[];
+  if(st.ch==="占卜")return D.runes?D.runes.map((r)=>[r.id,`${fmt(r.at).split(" ")[0]} ${r.deck==="tarot"&&r.spread==="free"?"塔罗随手抽":SPREAD[r.spread]||"卢恩"}`]):[];
   if(st.ch==="自我记录")return [["new","✎ 写一页"],...(D.notes||[]).map((n)=>[n.id,n.id.slice(5,10).replace("-","/")+" "+(n.text||"").split("\n")[0].slice(0,8)])];
   if(st.ch==="配方")return D.recipes?D.recipes.map((r,i)=>[String(i),r.name]):[];
   if(st.ch==="资料")return Object.entries(KIND).map(([k,v])=>["kind:"+k,v]);
@@ -99,6 +101,7 @@ function subs(){ // 当前章节的条目：[id, 名字]
 
 // ── 每一章的页面：返回 [左页html, 右页html]；手机只看右页，所以手机上两页拼成一页 ──
 function stone(s){const sd=s.p??0,k=s.k,down=s.down||!k;
+  if(isT(k))return `<div class="st"><div class="pe tc"><img src="table/tarot/${k}.webp" style="transform:rotate(${s.rev?180:0}deg)"></div>${esc(CN[k]+(s.rev?"（逆）":""))}</div>`;
   return `<div class="st"><div class="pe"><img class="pl" src="table/p/${sd%25}.webp" style="transform:translate(-50%,-50%) rotate(${(sd*47)%360}deg)">${!down&&k!=="WYRD"?`<img class="gl" src="table/g/${k}.webp" style="transform:translate(-50%,-50%) rotate(${s.rev?180:0}deg)">`:""}</div>${down?"背面":esc((CN[k]||k)+(s.rev?"（逆）":""))}</div>`}
 function pageRune(){
   if(!D.runes)return["<div class='empty'>在翻……</div>",""];
