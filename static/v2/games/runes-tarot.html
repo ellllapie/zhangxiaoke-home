@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>卢恩</title>
+<style>
+  :root { --ink: #f6eedd; --soft: rgba(246,238,221,.6); --gold: #e8c47e; --serif: "Songti SC", "Noto Serif SC", serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: -apple-system, "PingFang SC", sans-serif; -webkit-tap-highlight-color: transparent; background: #0c1428; }
+  /* 12-02 长按牌袋时 iPhone 会选中字、弹出拷贝查询，整张桌子不让选字，只有输入框能 */
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  #table { position: fixed; inset: 0; z-index: 0; background: #14223f center / cover no-repeat; }
+  #table::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0,0,0,.42) 100%); }
+  #props { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+  .pr { position: absolute; left: 0; top: 0; filter: drop-shadow(5px 9px 7px rgba(0,0,0,.5)); }
+  .pr .rot { transform-origin: 50% 50%; }
+  .pr img { display: block; width: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+  .pr.book { pointer-events: auto; cursor: pointer; }
+  .pr.book:hover { filter: drop-shadow(5px 9px 7px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(255,226,170,.45)); }
+  body.arranging #props { z-index: 6; pointer-events: auto; touch-action: none; }
+  body.arranging .pr { pointer-events: auto; cursor: grab; }
+  body.arranging .pr.sel { filter: drop-shadow(5px 9px 7px rgba(0,0,0,.5)) drop-shadow(0 0 2px #fff) drop-shadow(0 0 12px rgba(255,226,170,.8)); }
+  body.arranging #field, body.arranging .ic, body.arranging #pouch, body.arranging #menu, body.arranging #rules { opacity: .12; pointer-events: none; }
+  #arrangeBar { position: fixed; z-index: 12; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: min(96vw, 560px);
+                padding: 10px; border-radius: 16px; background: rgba(40,40,52,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); }
+  #arrangeBar[hidden], #tray[hidden] { display: none; }
+  #arrangeBar .tip { width: 100%; text-align: center; font-size: 11.5px; opacity: .55; }
+  #arrangeBar .btn { border: 1px solid rgba(246,238,221,.25); background: none; border-radius: 99px; padding: 5px 12px; font-size: 13px; cursor: pointer; color: var(--ink); }
+  #arrangeBar .btn.main { border-color: var(--gold); color: var(--gold); }
+  #tray { position: fixed; z-index: 12; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(96vw, 560px); max-height: 40vh; overflow-y: auto;
+          display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; padding: 10px; border-radius: 16px; background: rgba(40,40,52,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  #tray img { width: 100%; aspect-ratio: 1; object-fit: contain; cursor: pointer; }
+  .glow { text-shadow: 0 0 4px rgba(10,8,20,.9), 0 0 12px rgba(255,214,160,.35); }
+
+  /* 珍珠 */
+  .pp { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); cursor: pointer; z-index: 2;
+        transition: transform .55s cubic-bezier(.3,.8,.3,1); }
+  .pp .in { position: absolute; inset: 0; transition: transform .25s; }
+  .pp img { position: absolute; left: 50%; top: 50%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .pp .pl { width: 96%; height: 96%; object-fit: contain; filter: drop-shadow(2px 4px 3px rgba(0,0,0,.5)); }
+  .pp.down .pl { filter: drop-shadow(2px 4px 3px rgba(0,0,0,.5)) brightness(.86) saturate(.75); }
+  .pp .gl { height: 40%; }
+  .pp.on .in::before { content: ""; position: absolute; inset: -38%; border-radius: 50%; pointer-events: none;
+        background: radial-gradient(circle, rgba(255,240,215,.55) 0%, rgba(255,226,180,.28) 35%, rgba(255,214,160,0) 68%); animation: breathe 2.2s ease-in-out infinite; }
+  .pp.on .pl { filter: drop-shadow(0 0 3px rgba(255,246,228,.95)) drop-shadow(0 0 10px rgba(255,226,180,.7)) brightness(1.08); }
+  @keyframes breathe { 50% { opacity: .55; } }
+  .pp.drawn { z-index: 3; }
+  .pp.flip .in { transform: scaleX(0); }
+  .pp .pos { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; font-size: 10.5px; font-family: var(--serif); letter-spacing: .1em; opacity: .7; }
+
+  /* 牌袋、按钮 */
+  #pouch { position: absolute; z-index: 4; width: 92px; cursor: pointer; -webkit-touch-callout: none; user-select: none; touch-action: none; transform-origin: 50% 50%; filter: drop-shadow(4px 8px 6px rgba(0,0,0,.5)); transition: transform .2s; }
+  #pouch img { width: 100%; display: block; pointer-events: none; }
+  /* 12-02 换牌：牌袋右上角拴着一个小牌子，点它换（长按会被手机选字抢走，不用了） */
+  #tag { position: absolute; right: -6px; top: 2px; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(14,18,34,.82); border: 1px solid rgba(232,200,130,.7); color: var(--gold); font: 13px/1 var(--serif); box-shadow: 0 2px 5px rgba(0,0,0,.45); cursor: pointer; }
+  #tag::before { content: ""; position: absolute; left: -9px; top: 16px; width: 10px; height: 1px; background: rgba(232,200,130,.6); transform: rotate(-25deg); }
+  #pouch.ask img { animation: nudge 1.4s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: rotate(-4deg) scale(1.04); filter: drop-shadow(0 0 10px rgba(255,226,170,.6)); } }
+  .ic { position: absolute; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 0; background: none; cursor: pointer; padding: 0; display: none; }
+  .ic.show { display: block; }
+  .ic svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 4px rgba(10,8,20,.9)) drop-shadow(0 0 8px rgba(255,214,160,.5)); }
+  #go { right: 22px; bottom: calc(26px + env(safe-area-inset-bottom)); width: 58px; height: 58px; }
+  #menuBtn { display: block; left: 14px; top: calc(12px + env(safe-area-inset-top)); width: 34px; height: 34px; }
+
+  /* 问题 */
+  #qline { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); max-width: 86vw; text-align: center; font-family: var(--serif); font-size: 15px; letter-spacing: .08em;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  #qin { position: absolute; z-index: 9; left: 50%; top: 40%; transform: translateX(-50%); width: min(80vw, 420px); display: none; }
+  #qin.show { display: block; }
+  #qin input { width: 100%; background: transparent; border: 0; border-bottom: 1px solid rgba(246,238,221,.5); color: var(--ink); font: 17px var(--serif); letter-spacing: .06em; text-align: center; padding: 8px 4px; outline: none; }
+  #qin input::placeholder { color: var(--soft); }
+
+  /* 菜单 */
+  #menu { position: absolute; z-index: 8; left: 18px; top: calc(54px + env(safe-area-inset-top)); font-family: var(--serif); letter-spacing: .14em; display: none; }
+  #menu.show { display: block; }
+  #menu a { display: block; padding: 5px 0; font-size: 14px; opacity: .55; cursor: pointer; user-select: none; }
+  #menu a.on { opacity: 1; text-shadow: 0 0 4px rgba(10,8,20,.9), 0 0 10px rgba(255,236,200,.8), 0 0 22px rgba(255,214,160,.45); }
+  #menu .h { font-size: 12px; opacity: .4; margin: 10px 0 2px; }
+
+  /* 卡 */
+  #card { position: fixed; z-index: 10; left: 50%; bottom: 0; transform: translate(-50%, 105%); width: min(560px, 100vw); max-height: 72vh; overflow-y: auto;
+          background: rgba(40,40,52,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 20px 20px 0 0; border: 1px solid rgba(255,255,255,.12); border-bottom: 0;
+          padding: 22px 22px calc(26px + env(safe-area-inset-bottom)); transition: transform .35s cubic-bezier(.3,.8,.3,1); }
+  #card.show { transform: translate(-50%, 0); }
+  #card .hd { display: flex; gap: 14px; align-items: center; }
+  #card .big { width: 78px; height: 78px; position: relative; flex: none; }
+  #card .big img { position: absolute; left: 50%; top: 50%; }
+  #card .big .pl { width: 96%; height: 96%; object-fit: contain; }
+  #card .big .gl { height: 40%; }
+  #card .nm { font: 600 21px var(--serif); letter-spacing: .14em; }
+  #card .sub { font-size: 12px; opacity: .6; letter-spacing: .08em; margin-top: 3px; }
+  #card .kw { margin-top: 6px; font-size: 12px; color: var(--gold); letter-spacing: .12em; }
+  #card h4 { font: 13px var(--serif); letter-spacing: .25em; opacity: .55; margin: 18px 0 6px; font-weight: normal; }
+  #card p { margin: 0; font-size: 14.5px; line-height: 1.75; }
+  #card p.off { opacity: .4; font-size: 13px; margin-top: 6px; }
+  #card .quote { margin-top: 8px; font-size: 13px; color: var(--gold); border-left: 2px solid rgba(232,196,126,.5); padding-left: 10px; }
+  #card .today { color: var(--gold); }
+  #card .fn { font-size: 11.5px; opacity: .45; margin-top: 6px; }
+  #send { position: absolute; right: 14px; top: 14px; width: 36px; height: 36px; border: 0; background: none; cursor: pointer; padding: 0; }
+  #ret { position: absolute; right: 58px; top: 10px; width: 40px; height: 42px; border: 0; background: none; cursor: pointer; padding: 0; }
+  #ret img { position: absolute; left: 3px; bottom: 0; width: 34px; filter: drop-shadow(0 0 3px rgba(10,8,20,.9)) drop-shadow(0 0 7px rgba(255,214,160,.5)); pointer-events: none; }
+  #ret span { position: absolute; left: 16px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #efe6d6 55%, #cbbfae); box-shadow: 0 0 6px rgba(255,236,200,.8); animation: drop 1.8s ease-in infinite; pointer-events: none; }
+  @keyframes drop { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 75% { transform: translateY(16px); opacity: 1; } 100% { transform: translateY(18px); opacity: 0; } }
+  #send svg { width: 100%; height: 100%; filter: drop-shadow(0 0 6px rgba(255,214,160,.5)); }
+  #rules i { position: absolute; z-index: 1; left: 50%; width: min(56vw, 300px); height: 1px; transform: translateX(-50%); pointer-events: none;
+             background: linear-gradient(90deg, transparent, rgba(246,238,221,.42) 30%, rgba(246,238,221,.42) 70%, transparent); }
+  #rules i::after { content: ""; position: absolute; left: 50%; top: -2px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: rgba(246,238,221,.7); box-shadow: 0 0 6px rgba(255,226,180,.7); }
+  #save { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(5,8,18,.45); }
+  #save.show { display: flex; }
+  #save .box { width: min(82vw, 340px); max-height: 70vh; overflow-y: auto; padding: 20px 22px; border-radius: 18px; background: rgba(40,40,52,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); font-family: var(--serif); }
+  #save .t { text-align: center; letter-spacing: .2em; margin-bottom: 14px; }
+  #save .rd { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(246,238,221,.12); }
+  #save .rd span { font-size: 12px; opacity: .5; width: 1.4em; }
+  #save .rd b { font-weight: normal; font-size: 19px; }
+  #save .rd b.rv { display: inline-block; transform: rotate(180deg); opacity: .75; }
+  #save .bt { display: flex; justify-content: space-around; margin-top: 16px; letter-spacing: .3em; }
+  #save .bt a { cursor: pointer; padding: 4px 14px; opacity: .6; } #save .bt a#saveY { opacity: 1; color: var(--gold); }
+  #veil { position: fixed; inset: 0; z-index: 9; display: none; }
+  #veil.show { display: block; }
+
+  /* 塔罗：牌背是深蓝，一圈金线 */
+  .pp.tc { height: calc(var(--s) * 1.72); margin-top: calc(var(--s) * -.86); }
+  .pp.tc .back, .pp.tc .face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: calc(var(--s) * .09); box-shadow: 2px 4px 6px rgba(0,0,0,.5); }
+  .pp.tc .back { background: radial-gradient(circle at 50% 50%, rgba(232,196,126,.55) 0 7%, transparent 8%), repeating-linear-gradient(45deg, rgba(232,196,126,.13) 0 1.5px, transparent 1.5px 6px), #18244a;
+                 border: 1.5px solid rgba(232,196,126,.75); outline: 1px solid rgba(232,196,126,.3); outline-offset: calc(var(--s) * -.12); }
+  .pp.tc.down .back { filter: brightness(.86); }
+  .pp.tc.on .back { box-shadow: 0 0 4px rgba(255,246,228,.95), 0 0 14px rgba(255,226,180,.75); }
+  .pp.tc .face { object-fit: cover; }
+  .pp.tc.down .in { transition: transform .18s; }
+  .pp.tc.down { touch-action: none; }
+  .pp.tc.on .in { transform: translateY(calc(var(--s) * -.8)); }
+  #card .big.tc { width: 72px; height: 124px; }
+  #card .big.tc img { left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+  #decks { position: absolute; z-index: 9; display: none; gap: 14px; padding: 10px 14px 8px; border-radius: 16px; background: rgba(14,18,34,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(246,238,221,.18); }
+  #decks.show { display: flex; }
+  #decks a { width: 58px; text-align: center; font: 12px var(--serif); letter-spacing: .12em; opacity: .55; cursor: pointer; user-select: none; }
+  #decks a.on { opacity: 1; color: var(--gold); }
+  #decks img { width: 52px; height: 52px; object-fit: contain; display: block; margin: 0 auto 4px; pointer-events: none; }
+  #plate { position: fixed; z-index: 1; pointer-events: none; display: none; }
+  #plate img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(4px 10px 10px rgba(0,0,0,.45)); }
+  body.runes #plate.on { display: block; }
+  body.arranging #plate { opacity: .12; }
+  #field.sliding .pp.tc.down { transition: none; }
+  .pp.drawn { touch-action: none; }
+  .pp.drag { transition: none; z-index: 6; }
+  .pp.drag .in { transform: scale(1.06); }
+  #menu.show { display: flex; gap: 26px; align-items: flex-start; }
+  #menu .l2 { max-height: 62vh; overflow-y: auto; padding-right: 6px; border-left: 1px solid rgba(246,238,221,.15); padding-left: 16px; }
+
+  .toast { position: fixed; z-index: 20; left: 50%; top: 45%; transform: translateX(-50%); background: rgba(8,8,16,.8); padding: 8px 16px; border-radius: 99px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="table"></div>
+<div id="props"></div>
+<div id="plate"><img alt=""></div>
+<div id="field"></div>
+<div id="qline" class="glow"></div>
+<div id="pouch"><img src="table/pouch-black.webp" alt=""><a id="tag" title="换一副">⇄</a></div>
+<div id="decks"></div>
+
+<!-- 翻开：一颗四芒星套一圈 -->
+<button class="ic" id="go" aria-label="翻开"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="26" fill="none" stroke="#fff6e6" stroke-width="1.4" opacity=".8"/><path d="M29 12 L32.5 25.5 L46 29 L32.5 32.5 L29 46 L25.5 32.5 L12 29 L25.5 25.5 Z" fill="#fff6e6"/></svg></button>
+<!-- 放回去：一道往回绕的弧 -->
+
+<!-- 菜单：三颗小珍珠 -->
+<button class="ic" id="menuBtn" aria-label="菜单"><svg viewBox="0 0 34 34"><circle cx="7" cy="17" r="2.6" fill="#fff6e6"/><circle cx="17" cy="17" r="2.6" fill="#fff6e6"/><circle cx="27" cy="17" r="2.6" fill="#fff6e6"/></svg></button>
+<div id="menu" class="glow"></div>
+<div id="qin"><input id="q" placeholder="想问什么" enterkeyhint="done"></div>
+
+<div id="arrangeBar" hidden>
+  <div class="tip">拖着走 · 两根手指转和放大（电脑上滚轮放大，按住 Shift 滚轮转）· 本子收不走</div>
+  <button class="btn" data-a="rl">⟲</button><button class="btn" data-a="rr">⟳</button>
+  <button class="btn" data-a="up">大</button><button class="btn" data-a="dn">小</button>
+  <button class="btn" data-a="top">放上面</button><button class="btn" data-a="del">收起来</button>
+  <button class="btn" data-a="add">＋ 加一件</button><button class="btn" data-a="reset">恢复默认</button>
+  <button class="btn main" data-a="done">摆好了</button>
+</div>
+<div id="tray" hidden></div>
+
+<div id="rules"></div>
+<div id="save"><div class="box glow"><div class="t">✦ 存进影子书？</div><div id="saveIn"></div><div class="bt"><a id="saveN">不存</a><a id="saveY">存</a></div></div></div>
+<div id="veil"></div>
+<div id="card"><button id="ret" aria-label="放回袋子"><img src="table/pouch-black.webp" alt=""><span></span></button><button id="send" aria-label="发给小克"><svg viewBox="0 0 36 36"><path d="M7 18 L29 8 L23 29 L17 21 Z M17 21 L29 8" fill="none" stroke="#fff6e6" stroke-width="1.5" stroke-linejoin="round"/></svg></button><div id="cardIn"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="runes-base.js"></script>
+<script src="runes-more.js"></script>
+<script src="tarot-base.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  if (!r.ok) throw new Error((await r.text()).slice(0, 80) || r.status); return r.json();
+}
+
+const G = "table/";
+const BASE = Object.fromEntries(RUNES_BASE.map((r, i) => [r.latin, { ...r, i, aett: Math.floor(i / 8) }]));
+BASE.WYRD = { ...RUNE_BLANK, i: 24, aett: -1 };
+const MORE = { ...RUNES_MORE, WYRD: RUNE_BLANK_MORE };
+const ORDER = RUNES_BASE.map((r) => r.latin);
+const AETT = ["弗雷族", "哈格尔族", "提尔族"];
+const SPREADS = {
+  odin: { name: "奥丁单符", pos: ["奥丁之符"] },
+  norn: { name: "诺伦三符", pos: ["已成的", "正在成的", "将要来的"] },
+  cross: { name: "五符十字", pos: ["此刻", "来处", "去处", "帮你的", "挡你的"] },
+};
+// 塔罗（12-02）：跟卢恩共用一张桌子，牌袋旁边那颗按钮切换
+const TK = Object.fromEntries(TAROT.map(([k, cn, en, kw, u, r], i) => [k, { k, cn, en, kw, u, r, i }]));
+const SUIT = { wands: "权杖 · 火", cups: "圣杯 · 水", swords: "宝剑 · 风", pents: "星币 · 土" };
+const COURT = ["王牌", "二", "三", "四", "五", "六", "七", "八", "九", "十", "侍从", "骑士", "王后", "国王"];
+const TSPREADS = {
+  t1: { name: "单张", pos: ["这张牌"] },
+  t3: { name: "三张", pos: ["过去", "现在", "未来"] },
+  seasons: { name: "四季牌阵", pos: ["春", "夏", "秋", "冬"] },
+  year12: { name: "十二月年运", pos: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"] },
+  celtic: { name: "凯尔特十字", pos: ["此刻", "横在前面的", "根", "刚过去的", "想要的", "不久之后", "你自己", "身边的", "希望与害怕", "会走到"] },
+};
+const DECK_KEY = "runes-deck";
+let deck = localStorage.getItem(DECK_KEY) === "tarot" ? "tarot" : "runes";
+const SP = () => deck === "tarot" ? TSPREADS : SPREADS;
+const isT = (k) => !!TK[k];
+const UNIT = () => deck === "tarot" ? "张" : "颗";
+const HR = () => deck === "tarot" ? 1.72 : 1;   // 牌是竖的长方形，高是宽的 1.72 倍
+// 近代整理的卢恩半月历：从 6/29 起，每颗管半个月
+const CAL = { FEHU: "6/29–7/14", URUZ: "7/14–7/29", THURISAZ: "7/29–8/13", ANSUZ: "8/13–8/29", RAIDHO: "8/29–9/13", KENAZ: "9/13–9/28", GEBO: "9/28–10/13", WUNJO: "10/13–10/28",
+  HAGALAZ: "10/28–11/13", NAUTHIZ: "11/13–11/28", ISA: "11/28–12/13", JERA: "12/13–12/28", EIHWAZ: "12/28–1/13", PERTHRO: "1/13–1/28", ALGIZ: "1/28–2/12", SOWILO: "2/12–2/27",
+  TIWAZ: "2/27–3/14", BERKANO: "3/14–3/30", EHWAZ: "3/30–4/14", MANNAZ: "4/14–4/29", LAGUZ: "4/29–5/14", INGWAZ: "5/14–5/29", OTHALA: "5/29–6/14", DAGAZ: "6/14–6/29" };
+function md(s) { const [m, d] = s.split("/").map(Number); return m * 100 + d; }
+function inCal(k, now = new Date()) {
+  const c = CAL[k]; if (!c) return false; const [a, b] = c.split("–").map(md), t = (now.getMonth() + 1) * 100 + now.getDate();
+  return a <= b ? t >= a && t < b : t >= a || t < b;
+}
+const NP = 25;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 1800); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+let mode = "free", upOnly = false, blank = true, question = "";
+let pearls = [];   // {el, k, seed, rot, tilt, rev, x, y, on, drawn, pos}
+let drawnCount = 0, round = 0, seq = 0, drawnBottom = 0;   // round：第几轮；每轮翻开的排成一行，轮与轮之间一道细线
+const S = () => Math.max(48, Math.min(70, Math.min(innerWidth, innerHeight) * .14)) * (deck === "tarot" ? 1 : 1);
+
+function cardHTML(p, open) {
+  const f = open ? `<img class="face" src="${G}tarot/${p.k}.webp" style="transform:rotate(${p.rev ? 180 : 0}deg)">` : `<div class="back"></div>`;
+  return `<div class="in">${f}</div>${p.pos ? `<div class="pos glow">${esc(p.pos)}</div>` : ""}`;
+}
+function pearlHTML(p, open) {
+  if (isT(p.k)) return cardHTML(p, open);
+  const g = open && p.k !== "WYRD" ? `<img class="gl" src="${G}g/${p.k}.webp" style="transform:translate(-50%,-50%) rotate(${(p.rev ? 180 : 0) + p.tilt}deg)">` : "";
+  return `<div class="in"><img class="pl" src="${G}p/${p.seed}.webp" style="transform:translate(-50%,-50%) rotate(${p.rot}deg)">${g}</div>${p.pos ? `<div class="pos glow">${esc(p.pos)}</div>` : ""}`;
+}
+
+// 桌上能放珍珠的区域：避开顶上翻开的那排、底下牌袋和按钮
+function area() { const W = innerWidth, H = innerHeight, s = S(); return { x0: s * .9, x1: W - s * .9, y0: Math.min(H - 120 - s * 2.5, Math.max(H * .27, (plateBox() ? plateBox().y + plateBox().h : drawnBottom) + s * .4)) + s * .5, y1: H - 120 - s * .5 }; }
+function spots(n) {
+  const a = area(), out = [], s = S();
+  for (let i = 0; i < n; i++) {
+    let best = null, bd = -1;
+    for (let t = 0; t < 40; t++) {
+      const x = a.x0 + Math.random() * (a.x1 - a.x0), y = a.y0 + Math.random() * (a.y1 - a.y0);
+      const d = Math.min(1e9, ...out.map((o) => Math.hypot(o.x - x, o.y - y)));
+      if (d > bd) { bd = d; best = { x, y }; } if (d > s * 1.05) break;
+    }
+    out.push(best);
+  }
+  return out;
+}
+function put(p, x, y, r = 0) { p.x = x; p.y = y; p.el.style.transform = `translate(${x}px,${y}px) rotate(${r}deg)`; }
+function pouchXY() { const r = $("pouch").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+
+function keys() { return deck === "tarot" ? shuffle(TAROT.map((t) => t[0])) : shuffle([...ORDER, ...(blank ? ["WYRD"] : [])]); }
+function build() {
+  $("field").innerHTML = ""; pearls = []; drawnCount = 0; round = 0; drawnBottom = 0; $("rules").innerHTML = "";
+  const ks = keys(), seeds = shuffle([...Array(NP).keys()]);
+  ks.forEach((k, i) => {
+    const el = document.createElement("div"); el.className = "pp down" + (deck === "tarot" ? " tc" : "");
+    const p = { el, k, seed: seeds[i % NP], rot: Math.floor(Math.random() * 360), tilt: Math.floor(Math.random() * 21) - 10, rev: false, on: false, drawn: false, pos: "" };
+    el.innerHTML = pearlHTML(p, false); el.style.setProperty("--s", S() + "px");
+    el.onclick = () => { if (!isT(p.k) && !p.drawn) tap(p); };
+    $("field").appendChild(el); pearls.push(p);
+  });
+  const o = pouchXY(); pearls.forEach((p) => put(p, o.x, o.y));
+  requestAnimationFrame(() => requestAnimationFrame(scatter));
+}
+// 12-02 她要的：塔罗不撒满桌，叠成一把扇子放在下面；扇子比屏幕长，左右滑着看
+let fanOff = 0;
+const fanTop = () => innerHeight - 168 - S() * 1.72;
+function fan(instant) {
+  const free = pearls.filter((p) => !p.drawn), n = free.length, W = innerWidth, H = innerHeight, s = S();
+  const step = s * .46, span = Math.max(0, n - 1) * step, R = W * 1.3, baseY = H - 168 - s * .86;
+  const maxOff = Math.max(0, (span - (W - s * 1.4)) / 2); fanOff = Math.max(-maxOff, Math.min(maxOff, fanOff));
+  free.forEach((p, i) => {
+    const a = Math.max(-1.3, Math.min(1.3, (-span / 2 + i * step + fanOff) / R));
+    const go = () => put(p, W / 2 + R * Math.sin(a), baseY + R * (1 - Math.cos(a)), a * 180 / Math.PI);
+    if (instant) go(); else { p.on = false; p.el.classList.remove("on"); setTimeout(go, i * 6); }
+  });
+  if (!instant) updateBtns();
+}
+function scatter() {
+  if (deck === "tarot") return fan();
+  const free = pearls.filter((p) => !p.drawn), sp = spots(free.length);
+  free.forEach((p, i) => { p.on = false; p.el.classList.remove("on"); setTimeout(() => put(p, sp[i].x, sp[i].y, Math.random() * 360), i * 18); });
+  updateBtns();
+}
+// 洗：没翻开的珍珠先收回袋口，再撒出去，顺手换一下谁是谁
+function wash() {
+  const free = pearls.filter((p) => !p.drawn), o = pouchXY(), ks = shuffle(free.map((p) => p.k));
+  free.forEach((p, i) => { p.k = ks[i]; p.on = false; p.el.classList.remove("on"); put(p, o.x + (Math.random() - .5) * 20, o.y + (Math.random() - .5) * 20); });
+  setTimeout(scatter, 480);
+}
+const inRound = () => pearls.filter((p) => p.drawn && p.round === round);
+function limit() { return mode === "free" ? Infinity : SP()[mode].pos.length - inRound().length; }
+function tap(p) {
+  if (p.drawn) return openCard(p);
+  if (mode !== "free" && !question) { $("pouch").classList.add("ask"); toast("先点牌袋，写下问题"); return; }
+  if (!p.on && pearls.filter((q) => q.on).length >= limit()) { toast(mode === "free" ? "" : `这个阵只要 ${SP()[mode].pos.length} ${UNIT()}`); return; }
+  p.on = !p.on; p.el.classList.toggle("on", p.on); updateBtns();
+}
+// 12-02：翻开的不再一排一排排到上面。落在桌子空的地方（卢恩落在托盘上），之后按住就能拖
+function layout() { $("rules").innerHTML = ""; drawnBottom = 0; }
+const dS = () => S() * (deck === "tarot" ? 1.15 : .82);
+function landing(n) {
+  const W = innerWidth, d = dS(), tall = d * HR(), old = pearls.filter((p) => p.drawn && p.x != null), out = [];
+  if (deck !== "tarot") {
+    const b = plateBox(), z = b ? { x0: b.x + b.w * .17, x1: b.x + b.w * .83, y0: b.y + b.h * .22, y1: b.y + b.h * .78 } : { x0: d, x1: W - d, y0: 70, y1: innerHeight * .27 };
+    for (let i = 0; i < n; i++) {
+      let best = null, bd = -1;
+      for (let t = 0; t < 60; t++) {
+        const x = z.x0 + Math.random() * (z.x1 - z.x0), y = z.y0 + Math.random() * (z.y1 - z.y0);
+        const dd = Math.min(1e9, ...[...old, ...out].map((o) => Math.hypot(o.x - x, o.y - y)));
+        if (dd > bd) { bd = dd; best = { x, y }; } if (dd > d * 1.3) break;
+      }
+      out.push(best);
+    }
+    return out;
+  }
+  const gap = d * 1.12, per = Math.max(1, Math.floor((W - 24) / gap)), rows = Math.ceil(n / per), rowH = tall + 22, top = 60 + (question && mode !== "free" ? 26 : 0), bot = fanTop() - 12;
+  const mid = (top + bot) / 2, blockH = rows * rowH, hit = (y0) => old.some((o) => o.y > y0 - tall * .5 && o.y < y0 + blockH - 22 + tall * .5);
+  let y0 = mid - blockH / 2;
+  for (let k = 1; k < 12 && hit(y0); k++) { const c = mid - blockH / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * rowH; if (c >= top && c + blockH <= bot + rowH * .3) y0 = c; }
+  for (let i = 0; i < n; i++) { const r = Math.floor(i / per), inRow = Math.min(per, n - r * per), c = i - r * per; out.push({ x: W / 2 + (c - (inRow - 1) / 2) * gap, y: y0 + r * rowH + tall / 2 }); }
+  return out;
+}
+let g = null;
+$("field").addEventListener("pointerdown", (e) => {
+  const el = e.target.closest(".pp"), p = el && pearls.find((q) => q.el === el); if (!p) return;
+  if (!p.drawn && !isT(p.k)) return;   // 桌上没翻开的珍珠还是点一下
+  e.preventDefault();
+  g = { p, id: e.pointerId, x0: e.clientX, y0: e.clientY, px: p.x, py: p.y, off: fanOff, moved: false, kind: p.drawn ? "move" : "fan" };
+});
+addEventListener("pointermove", (e) => {
+  if (!g || e.pointerId !== g.id) return;
+  const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (!g.moved) {
+    if (Math.hypot(dx, dy) < 8) return; g.moved = true;
+    if (g.kind === "fan") g.kind = -dy > Math.abs(dx) ? "pull" : "slide";
+    if (g.kind === "slide") $("field").classList.add("sliding"); else g.p.el.classList.add("drag");
+  }
+  if (g.kind === "slide") { fanOff = g.off + dx; fan(true); }
+  else if (g.kind === "pull") put(g.p, e.clientX, e.clientY - S() * .5, 0);
+  else put(g.p, g.px + dx, g.py + dy, 0);
+});
+function gEnd(e) {
+  if (!g || e.pointerId !== g.id) return; const { p, kind, moved } = g; g = null;
+  $("field").classList.remove("sliding"); p.el.classList.remove("drag");
+  if (!moved) return tap(p);
+  if (kind === "pull") {
+    if (e.clientY > fanTop() + S() * .3) return fan();
+    if (mode !== "free" && !question) { toast("先点牌袋，写下问题"); $("pouch").classList.add("ask"); return fan(); }
+    if (limit() < 1) { toast(`这个阵只要 ${SP()[mode].pos.length} ${UNIT()}`); return fan(); }
+    pearls.forEach((q) => { q.on = false; q.el.classList.remove("on"); }); p.on = true;
+    return flip({ x: p.x, y: p.y });
+  }
+  if (kind === "move") { put(p, Math.max(10, Math.min(innerWidth - 10, p.x)), Math.max(30, Math.min(innerHeight - 30, p.y)), 0); }
+}
+addEventListener("pointerup", gEnd); addEventListener("pointercancel", gEnd);
+function flip(at) {
+  const chosen = pearls.filter((p) => p.on); if (!chosen.length) return;
+  if (mode === "free") round++; else if (!inRound().length) round++;
+  const used = new Set(inRound().map((p) => p.pi));
+  chosen.forEach((p, j) => {
+    drawnCount++; p.seq = seq++; p.round = round;
+    p.on = false; p.drawn = true; p.el.classList.remove("on", "down"); p.el.classList.add("drawn");
+    p.rev = !upOnly && !MORE[p.k]?.still && Math.random() < .3;
+    if (mode === "free") { p.pos = ""; p.pi = 0; }
+    else { let k = 0; while (used.has(k)) k++; used.add(k); p.pi = k; p.pos = SP()[mode].pos[k]; }
+    p.el.innerHTML = pearlHTML({ ...p, pos: "" }, false);
+  });
+  const sp = at && at.x != null ? [at] : landing(chosen.length);
+  chosen.forEach((p, j) => { p.el.style.setProperty("--s", dS() + "px"); put(p, sp[j].x, sp[j].y, 0); });
+  if (deck === "tarot") setTimeout(fan, 400);   // 抽走的空位合拢
+  chosen.forEach((p, j) => setTimeout(() => {
+    p.el.classList.add("flip"); setTimeout(() => { p.el.innerHTML = pearlHTML(p, true); requestAnimationFrame(() => p.el.classList.remove("flip")); }, 230);
+  }, 520 + j * 160));
+  updateBtns();
+  if (mode === "free") stashFree(); else saveSpread();
+}
+function undraw(p) { p.drawn = false; p.rev = false; p.pos = ""; p.on = false; p.el.classList.remove("drawn"); p.el.classList.add("down"); p.el.style.setProperty("--s", S() + "px"); p.el.innerHTML = pearlHTML(p, false); }
+// 只放回这一颗：飞回袋口，再落到桌上空着的地方
+function putOne(p) {
+  closeCard();
+  p.drawn = false; p.rev = false; p.pos = ""; p.on = false; drawnCount--;
+  p.el.classList.remove("drawn"); p.el.classList.add("down"); p.el.style.setProperty("--s", S() + "px"); p.el.innerHTML = pearlHTML(p, false);
+  const o = pouchXY(); put(p, o.x, o.y);
+  setTimeout(() => { layout(); if (deck === "tarot") return fan(); const sp = spots(1)[0]; put(p, sp.x, sp.y, Math.random() * 360); }, 480);
+  if (mode === "free") stashFree(); else saveSpread();
+  updateBtns();
+}
+function updateBtns() {
+  $("go").classList.toggle("show", pearls.some((p) => p.on));
+}
+
+// 牌袋（12-02 改）：固定在下面正中，不拖了。点一下洗牌/写问题，按住半秒弹出换牌
+const DECKS = [["runes", "卢恩", "table/pouch-black.webp"], ["tarot", "塔罗", "table/pouch-tarot.webp"]];   // 以后雷诺曼、神谕卡往这里加
+const pouchImg = () => DECKS.find((d) => d[0] === deck)[2];
+let pz = { x: 0, y: 0, s: 1 };
+function placePouch() {
+  const p = $("pouch"); pz.x = innerWidth / 2; pz.y = innerHeight - 26 - 46;
+  p.style.left = (pz.x - 46) + "px"; p.style.top = (pz.y - 46) + "px"; p.style.transform = "";
+  p.querySelector("img").src = pouchImg(); $("ret").querySelector("img").src = pouchImg();
+  document.body.classList.toggle("runes", deck === "runes"); placePlate();
+}
+function deckLabel() {}
+function openDecks() {
+  const d = $("decks");
+  d.innerHTML = DECKS.map(([k, n, img]) => `<a data-d="${k}" class="${k === deck ? "on" : ""}"><img src="${img}" alt="">${n}</a>`).join("");
+  d.classList.add("show");
+  const w = d.offsetWidth, h = d.offsetHeight;
+  d.style.left = Math.max(8, Math.min(innerWidth - w - 8, pz.x - w / 2)) + "px"; d.style.top = (pz.y - 46 - h - 10) + "px";
+}
+$("decks").onclick = (e) => { const a = e.target.closest("a"); $("decks").classList.remove("show"); if (a) setDeck(a.dataset.d); };
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#decks, #pouch")) $("decks").classList.remove("show"); });
+function setDeck(d) {
+  if (d === deck) return;
+  const go = () => {
+    deck = d; localStorage.setItem(DECK_KEY, d); localStorage.removeItem(DRAFT_KEY);
+    spreadId = ""; mode = "free"; question = ""; closeCard(); showQ(); $("pouch").classList.remove("ask"); $("menu").classList.remove("show");
+    placePouch(); build(); renderMenu(); toast("换成" + DECKS.find((x) => x[0] === d)[1] + "了");
+  };
+  mode === "free" && pearls.some((p) => p.drawn) ? askSave(go) : go();
+}
+let hold = null;
+$("pouch").addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); });
+document.addEventListener("selectstart", (e) => { if (!e.target.closest?.("input, textarea")) e.preventDefault(); });
+$("pouch").addEventListener("pointerdown", (e) => { e.preventDefault(); hold = e.target.closest("#tag") ? "tag" : "tap"; });
+$("pouch").addEventListener("pointerup", (e) => { const h = hold; hold = null; if (h === "tag") { $("decks").classList.contains("show") ? $("decks").classList.remove("show") : openDecks(); } else if (h === "tap") pouchTap(); });
+$("pouch").addEventListener("pointercancel", () => { hold = null; });
+async function pouchTap() {
+  askMotion();
+  if (mode === "free") return wash();
+  $("pouch").classList.remove("ask");
+  $("qin").classList.add("show"); $("q").value = question; $("q").focus();
+}
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("q").blur(); } });
+$("q").addEventListener("blur", () => {
+  $("qin").classList.remove("show");
+  const v = $("q").value.trim(); if (!v) return;
+  const fresh = v !== question; question = v; showQ();
+  if (fresh) { spreadId = ""; pearls.filter((p) => p.drawn).forEach(undraw); drawnCount = 0; layout(); wash(); }
+});
+function showQ() { const e = $("qline"); e.textContent = question; e.style.top = "52px"; e.style.display = question && mode !== "free" ? "block" : "none"; placePlate(); }
+
+// 摇一摇
+let motionAsked = false, lastShake = 0;
+async function askMotion() {
+  if (motionAsked) return; motionAsked = true;
+  try { if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch {}
+}
+addEventListener("devicemotion", (e) => {
+  const a = e.accelerationIncludingGravity; if (!a) return;
+  const f = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+  if (f > 24 && Date.now() - lastShake > 1200) { lastShake = Date.now(); if (mode === "free" || question) wash(); }
+});
+
+// 菜单
+let menuSec = "draw";
+const PLATES = [["oval", "丝绒椭圆"], ["walnut", "胡桃木方盘"], ["none", "不放"]];
+function renderMenu() {
+  const l1 = (id, name, on) => `<a data-s="${id}" class="${on ? "on" : ""}">${name}</a>`;
+  if (deck !== "runes" && menuSec === "plate") menuSec = "draw";
+  const it = (id, name) => `<a data-m="${id}" class="${mode === id ? "on" : ""}">${name}</a>`;
+  const sub = {
+    draw: it("free", "自由模式") + Object.entries(SP()).map(([id, s]) => it(id, s.name)).join("") + (deck === "runes" ? `<a data-o="blank" class="${blank ? "on" : ""}">放空白符</a>` : ""),
+    cloth: [["sea", "深海"], ["night", "夜"], ["dusk", "暮紫"], ["moss", "苔绿"]].map(([c, n]) => `<a data-c="${c}" class="${cloth() === c ? "on" : ""}">${n}</a>`).join(""),
+    plate: PLATES.map(([k, n]) => `<a data-t="${k}" class="${plate() === k ? "on" : ""}">${n}</a>`).join(""),
+  };
+  $("menu").innerHTML = `<div class="l1">` + l1("draw", "抽牌", menuSec === "draw") + l1("cloth", "桌布", menuSec === "cloth") + (deck === "runes" ? l1("plate", "托盘", menuSec === "plate") : "") +
+    `<a data-o="arrange">装饰</a><a data-o="up" class="${upOnly ? "on" : ""}">只读正位</a></div><div class="l2">${sub[menuSec] || ""}</div>`;
+}
+$("menuBtn").onclick = () => { renderMenu(); $("menu").classList.toggle("show"); };
+$("menu").onclick = (e) => {
+  const a = e.target.closest("a"); if (!a) return;
+  if (a.dataset.s) { menuSec = a.dataset.s; return renderMenu(); }
+  if (a.dataset.m) { if (a.dataset.m !== mode && mode === "free" && pearls.some((p) => p.drawn)) { $("menu").classList.remove("show"); return askSave(() => { spreadId = ""; localStorage.removeItem(DRAFT_KEY); mode = a.dataset.m; question = ""; showQ(); build(); renderMenu(); $("pouch").classList.add("ask"); }); } spreadId = ""; mode = a.dataset.m; question = ""; $("menu").classList.remove("show"); showQ(); build(); if (mode !== "free") $("pouch").classList.add("ask"); else $("pouch").classList.remove("ask"); }
+  if (a.dataset.c) setCloth(a.dataset.c);
+  if (a.dataset.t) setPlate(a.dataset.t);
+  if (a.dataset.o === "arrange") return arrange(true);
+  if (a.dataset.o === "up") upOnly = !upOnly;
+  if (a.dataset.o === "blank") { blank = !blank; build(); }
+  renderMenu();
+};
+// ── 托盘：只给卢恩，翻开的珍珠落在上面 ──
+const PLATE_KEY = "runes-plate";
+function plate() { return localStorage.getItem(PLATE_KEY) || "oval"; }
+function setPlate(k) { localStorage.setItem(PLATE_KEY, k); placePlate(); }
+function plateBox() {
+  if (deck !== "runes" || plate() === "none") return null;
+  const W = innerWidth, H = innerHeight, w = Math.min(W * .88, 560), h = w / 1.5, top = (question && mode !== "free" ? 84 : 58);
+  return { x: (W - w) / 2, y: top, w, h };
+}
+function placePlate() {
+  const el = $("plate"), b = plateBox(); el.classList.toggle("on", !!b); if (!b) return;
+  el.querySelector("img").src = `table/plate-${plate()}.webp`;
+  Object.assign(el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+}
+
+// ── 桌布 ──
+const CLOTH_KEY = "runes-cloth";
+function cloth() { return localStorage.getItem(CLOTH_KEY) || "sea"; }
+function setCloth(c, quiet) {
+  localStorage.setItem(CLOTH_KEY, c);
+  if (!quiet) api("/api/runes/table", { cloth: c }).catch(() => {});
+  $("table").style.backgroundImage = `url(table/velvet-${c}.webp)`;
+  
+}
+
+// ── 摆件 ──
+const PROPS = Object.fromEntries(([["crys-00", 360, 305], ["crys-01", 233, 360], ["crys-02", 272, 285], ["crys-03", 315, 282], ["crys-04", 317, 360], ["crys-05", 344, 360], ["crys-06", 294, 328], ["crys-07", 309, 312], ["crys-09", 121, 116], ["sea-00", 360, 303], ["sea-01", 344, 320], ["sea-02", 316, 295], ["sea-03", 163, 180], ["sea-04", 172, 178], ["sea-05", 181, 165], ["sea-06", 337, 360], ["sea-07", 245, 360], ["sea-08", 152, 360], ["sea-09", 341, 354], ["witch-00", 244, 309], ["witch-01", 251, 360], ["witch-02", 209, 307], ["witch-03", 248, 285], ["witch-04", 79, 65], ["witch-05", 79, 64], ["witch-06", 261, 227], ["witch-07", 234, 305], ["witch-08", 82, 81], ["witch-09", 185, 133], ["witch-10", 78, 79], ["witch-11", 86, 91], ["witch-12", 360, 300], ["witch-13", 87, 80], ["witch-14", 110, 97], ["witch-15", 91, 84], ["witch-16", 105, 77], ["witch-17", 111, 88], ["witch-18", 142, 114], ["witch-19", 126, 105], ["witch-20", 129, 99], ["witch-21", 90, 95], ["rose-00", 335, 316], ["rose-01", 353, 311], ["rose-02", 335, 304], ["rose-03", 360, 322], ["rose-04", 357, 323], ["rose-05", 341, 322], ["rose-06", 360, 317], ["rose-07", 360, 316], ["rose-08", 360, 314], ["glass2-00", 360, 263], ["glass2-01", 360, 212], ["glass2-02", 307, 327], ["glass2-03", 174, 175], ["glass2-04", 360, 287], ["glass2-05", 360, 194], ["tall-00", 177, 360], ["tall-01", 291, 360], ["tall-02", 253, 360], ["tall-03", 215, 249], ["tall-04", 262, 360], ["tall-05", 288, 348], ["tall-06", 252, 345], ["tall-07", 311, 320], ["net2-00", 1000, 657], ["net2-01", 1000, 665], ["net2-02", 1000, 656], ["net2-03", 1000, 665], ["net2-04", 1000, 642], ["net2-05", 1000, 664], ["net2-06", 1000, 659], ["net2-07", 1000, 632], ["net2-08", 1000, 677], ["candle-00", 353, 351], ["candle-01", 360, 246], ["candle-02", 326, 298], ["candle-03", 200, 203], ["candle-04", 228, 288], ["candle-05", 248, 263], ["candle-06", 291, 292], ["candle-07", 253, 330], ["candle-08", 240, 283], ["candle-09", 360, 66], ["cloth-00", 755, 501], ["cloth-01", 754, 542], ["cloth-02", 833, 493], ["cloth-03", 900, 439], ["cloth-04", 686, 426], ["shell-00", 344, 305], ["shell-01", 360, 257], ["shell-02", 336, 265], ["shell-03", 277, 198], ["shell-04", 315, 299], ["shell-05", 360, 262], ["shell-06", 323, 244], ["shell-07", 265, 221], ["shell-08", 360, 202], ["shell-09", 296, 287], ["shell-10", 277, 271], ["shell-11", 360, 217]]).map(([id, w, h]) => [id, { w, h }]));
+const TALL = new Set(["witch-00", "witch-02", "witch-07", "sea-08", "tall-00", "tall-01", "tall-02", "tall-03", "tall-04", "tall-05", "tall-06", "tall-07"]);
+const BOOK = "witch-12";
+// [id, x%, y%, 大小(vmin), 转]
+const DEFAULT = {
+  land: [["crys-00", 21, 6, 13, -10], ["tall-03", 31, 6, 9, 0], ["witch-14", 26, 17, 5, 40], ["witch-17", 24, 9, 4.5, -30], ["sea-06", 47, 98, 15, 10],
+    ["rose-03", 72, 6, 12, 0], ["sea-00", 83, 8, 12, -15], ["tall-01", 94, 10, 12, 0], ["crys-04", 64, 4, 9, 0], ["witch-10", 67, 14, 4, 20],
+    ["witch-01", 97, 42, 22, 70], ["glass2-03", 88, 30, 9, 0], ["rose-00", 91, 58, 11, 0], ["crys-07", 80, 72, 9, 40], ["tall-07", 93, 76, 11, 0],
+    [BOOK, 85, 90, 17, -12], ["sea-08", 72, 92, 10, 0], ["crys-06", 62, 95, 11, 0], ["witch-03", 34, 94, 12, 10],
+    ["sea-09", 4, 90, 11, 0], ["rose-08", 15, 92, 10, 20], ["sea-03", 22, 97, 6, 30], ["glass2-04", 7, 70, 11, -30], ["crys-03", 17, 80, 6, 0]],
+  port: [["witch-14", 50, 3, 7, 30], ["rose-03", 62, 3, 15, 0], ["tall-03", 79, 5, 13, 0], ["crys-00", 97, 3, 20, -10], ["tall-01", 96, 18, 18, 0], ["sea-06", -3, 55, 22, 70],
+    ["witch-01", 98, 44, 28, 70], ["crys-04", 2, 40, 14, 0],
+    [BOOK, 80, 93, 26, -12], ["witch-03", 52, 95, 18, 10], ["rose-00", 28, 96, 17, 0], ["sea-09", 6, 92, 17, 0], ["crys-07", 97, 78, 14, 40], ["tall-07", 4, 74, 16, 0]],
+};
+const LAY_KEY = "runes-table-";
+let lay = [], sel = null, orn = "";
+function orient() { return innerWidth > innerHeight ? "land" : "port"; }
+function loadLay() {
+  orn = orient();
+  try { lay = JSON.parse(localStorage.getItem(LAY_KEY + orn)); } catch { lay = null; }
+  if ((!Array.isArray(lay) || !lay.length) && remote && Array.isArray(remote[orn]) && remote[orn].length) lay = remote[orn];
+  if (!Array.isArray(lay) || !lay.length) lay = DEFAULT[orn].map(([id, x, y, s, r], i) => ({ u: i + 1, id, x, y, s, r }));
+  if (!lay.some((o) => o.id === BOOK)) lay.push({ u: Date.now(), id: BOOK, x: 85, y: 90, s: orn === "land" ? 17 : 26, r: -12 });
+  lay = lay.filter((o) => PROPS[o.id]);
+  drawProps();
+}
+let pushT = 0;
+function saveLay() {
+  localStorage.setItem(LAY_KEY + orn, JSON.stringify(lay));
+  const m = orn, l = lay; clearTimeout(pushT);
+  pushT = setTimeout(() => api("/api/runes/table", { orn: m, lay: l }).catch(() => {}), 1500);   // 停手一会儿再往服务器存一份
+}
+// 本地没有（换了手机、清了浏览器）才去服务器拿那份
+let remote = null;
+async function pullRemote() {
+  try { remote = await api("/api/runes/table"); } catch { return; }
+  if (!localStorage.getItem(CLOTH_KEY) && remote.cloth) setCloth(remote.cloth, true);
+  if (!localStorage.getItem(LAY_KEY + orn) && Array.isArray(remote[orn]) && remote[orn].length) { localStorage.setItem(LAY_KEY + orn, JSON.stringify(remote[orn])); loadLay(); }
+}
+function autoRot(o) {
+  if (!TALL.has(o.id)) return 0;
+  const dx = (o.x - 50) * innerWidth / 100, dy = (o.y - 50) * innerHeight / 100;
+  return Math.atan2(dx, -dy) * 180 / Math.PI;
+}
+function place(el, o) {
+  const P = PROPS[o.id], w = o.s * Math.min(innerWidth, innerHeight) / 100;
+  el.style.width = w + "px";
+  el.style.transform = `translate(${o.x * innerWidth / 100 - w / 2}px, ${o.y * innerHeight / 100 - w * P.h / P.w / 2}px)`;
+  el.firstChild.style.transform = `rotate(${(o.r || 0) + autoRot(o)}deg)`;
+}
+function drawProps() {
+  $("props").innerHTML = "";
+  for (const o of lay) {
+    const el = document.createElement("div"); el.className = "pr" + (o.id === BOOK ? " book" : "") + (sel === o.u ? " sel" : ""); el.dataset.u = o.u;
+    el.innerHTML = `<div class="rot"><img src="table/o/${o.id}.webp" alt=""></div>`;
+    if (o.id === BOOK) el.title = "影子书";
+    place(el, o); $("props").append(el);
+  }
+}
+const elOf = (o) => $("props").querySelector(`[data-u="${o.u}"]`);
+function select(o) { sel = o ? o.u : null; document.querySelectorAll(".pr").forEach((e) => e.classList.toggle("sel", +e.dataset.u === sel)); }
+function cur() { return lay.find((o) => o.u === sel); }
+
+function arrange(on) {
+  document.body.classList.toggle("arranging", on); $("arrangeBar").hidden = !on; $("tray").hidden = true; $("menu").classList.remove("show");
+  if (!on) { select(null); saveLay(); toast("摆好了"); }
+}
+$("arrangeBar").onclick = (e) => {
+  const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, o = cur();
+  if (a === "done") return arrange(false);
+  if (a === "add") { $("tray").hidden = !$("tray").hidden; return; }
+  if (a === "reset") { if (!confirm("桌上的东西摆回最开始的样子？")) return; localStorage.removeItem(LAY_KEY + orn); if (remote) remote[orn] = null; sel = null; loadLay(); saveLay(); return; }
+  if (!o) return toast("先点一件");
+  if (a === "rl") o.r = (o.r || 0) - 15; if (a === "rr") o.r = (o.r || 0) + 15;
+  if (a === "up") o.s = Math.min(60, o.s * 1.12); if (a === "dn") o.s = Math.max(3, o.s / 1.12);
+  if (a === "top") { lay = lay.filter((x) => x !== o).concat(o); drawProps(); saveLay(); return; }
+  if (a === "del") { if (o.id === BOOK) return toast("本子要留在桌上"); lay = lay.filter((x) => x !== o); sel = null; drawProps(); saveLay(); return; }
+  place(elOf(o), o); saveLay();
+};
+$("tray").innerHTML = Object.keys(PROPS).filter((id) => id !== BOOK).map((id) => `<img src="table/o/${id}.webp" data-id="${id}" alt="">`).join("");
+$("tray").onclick = (e) => {
+  const id = e.target.dataset?.id; if (!id) return;
+  const o = { u: Date.now(), id, x: 50, y: 40, s: orn === "land" ? 10 : 16, r: 0 };
+  if (/^(cloth|net)/.test(id)) { o.s = orn === "land" ? 34 : 55; lay.unshift(o); } else lay.push(o);
+  drawProps(); select(o); saveLay(); $("tray").hidden = true;
+};
+
+// 拖、两指转和缩放
+const pts = new Map(); let drag = null;
+$("props").addEventListener("pointerdown", (e) => {
+  const el = e.target.closest(".pr");
+  if (!document.body.classList.contains("arranging")) { if (el?.classList.contains("book")) { const go = () => location.href = "book.html"; mode === "free" && pearls.some((p) => p.drawn) ? askSave(go) : go(); } return; }   // 11-05 桌角的本子就是影子书
+  if (!el) { select(null); $("tray").hidden = true; return; }
+  const o = lay.find((x) => x.u === +el.dataset.u); select(o);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); $("props").setPointerCapture(e.pointerId);
+  drag = { o, el, start: snap(), ox: o.x, oy: o.y, os: o.s, or: o.r || 0 };
+  e.preventDefault();
+});
+function snap() { return [...pts.values()].map((p) => ({ ...p })); }
+$("props").addEventListener("pointermove", (e) => {
+  if (!drag || !pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const now = [...pts.values()], st = drag.start, o = drag.o;
+  if (now.length >= 2 && st.length >= 2) {
+    const d0 = Math.hypot(st[1].x - st[0].x, st[1].y - st[0].y), d1 = Math.hypot(now[1].x - now[0].x, now[1].y - now[0].y);
+    const a0 = Math.atan2(st[1].y - st[0].y, st[1].x - st[0].x), a1 = Math.atan2(now[1].y - now[0].y, now[1].x - now[0].x);
+    o.s = Math.max(3, Math.min(60, drag.os * d1 / (d0 || 1))); o.r = drag.or + (a1 - a0) * 180 / Math.PI;
+  } else if (now.length === 1 && st.length === 1) {
+    o.x = drag.ox + (now[0].x - st[0].x) / innerWidth * 100; o.y = drag.oy + (now[0].y - st[0].y) / innerHeight * 100;
+  }
+  place(drag.el, o);
+});
+function up(e) {
+  if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+  if (drag) { if (pts.size) drag = { ...drag, start: snap(), ox: drag.o.x, oy: drag.o.y, os: drag.o.s, or: drag.o.r || 0 }; else { drag = null; saveLay(); } }
+}
+$("props").addEventListener("pointerup", up); $("props").addEventListener("pointercancel", up);
+$("props").addEventListener("wheel", (e) => {
+  const o = cur(); if (!o || !document.body.classList.contains("arranging")) return; e.preventDefault();
+  if (e.shiftKey) o.r = (o.r || 0) + (e.deltaY > 0 ? 8 : -8); else o.s = Math.max(3, Math.min(60, o.s * (e.deltaY > 0 ? 1 / 1.06 : 1.06)));
+  place(elOf(o), o); clearTimeout(saveLay.t); saveLay.t = setTimeout(saveLay, 400);
+}, { passive: false });
+addEventListener("resize", () => { if (orient() !== orn) loadLay(); else lay.forEach((o) => { const el = elOf(o); if (el) place(el, o); }); });
+
+
+// ── 存进影子书 ──
+// 牌阵：一个问题一篇，翻一颗存一次（同一个 id 就是改）
+// 随手抽：整张桌子一篇，按轮次排；离开时问存不存。没来得及问（直接关了）就先放在本机，下次打开再问
+const DRAFT_KEY = "runes-free-draft";
+const newId = () => (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(0, 14);
+let spreadId = "";
+const stoneOf = (p) => ({ k: p.k, rev: !!p.rev, p: p.seed, ...(p.pos ? { pos: p.pos } : {}) });
+function saveSpread() {
+  const ps = pearls.filter((p) => p.drawn).sort((a, b) => a.pi - b.pi); if (!ps.length) return;
+  if (!spreadId) spreadId = newId();
+  api("/api/runes/book", { item: { id: spreadId, at: Date.now(), q: question, spread: mode, up: upOnly, deck, stones: ps.map(stoneOf) } }).catch((e) => toast("没存上：" + e.message));
+}
+function freeItem() {
+  const rs = [...new Set(pearls.filter((p) => p.drawn).map((p) => p.round))].sort((a, b) => a - b);
+  const rounds = rs.map((r) => ({ q: "", stones: pearls.filter((p) => p.drawn && p.round === r).sort((a, b) => a.seq - b.seq).map(stoneOf) }));
+  return rounds.length ? { id: newId(), at: Date.now(), q: "", spread: "free", up: upOnly, deck, rounds, stones: [] } : null;
+}
+function stashFree() { const it = freeItem(); if (it) localStorage.setItem(DRAFT_KEY, JSON.stringify(it)); else localStorage.removeItem(DRAFT_KEY); }
+function showSave(it, then) {
+  const n = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  $("saveIn").innerHTML = it.rounds.map((r, i) => `<div class="rd"><span>${n[i] || i + 1}</span>${r.stones.map((x) => isT(x.k) ? `<b style="font-size:13px">${esc(TK[x.k].cn)}${x.rev ? "（逆）" : ""}</b>` : `<b class="${x.rev ? "rv" : ""}">${esc(BASE[x.k]?.symbol || "○")}</b>`).join("")}</div>`).join("");
+  $("save").classList.add("show");
+  $("saveY").onclick = async () => { $("save").classList.remove("show"); localStorage.removeItem(DRAFT_KEY);
+    try { await api("/api/runes/book", { item: it }); toast("收进影子书了"); } catch (e) { localStorage.setItem(DRAFT_KEY, JSON.stringify(it)); toast("没存上：" + e.message); } then && then(); };
+  $("saveN").onclick = () => { $("save").classList.remove("show"); localStorage.removeItem(DRAFT_KEY); then && then(); };
+}
+function askSave(then) { const it = freeItem(); if (!it) return then && then(); showSave(it, then); }
+addEventListener("pagehide", () => { if (mode === "free") stashFree(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "free") stashFree(); });
+function leftover() { try { const it = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (it?.rounds?.length) showSave(it); } catch {} }
+// 卡
+let cardP = null;
+function openTarot(p) {
+  const t = TK[p.k], suit = p.k.match(/^[a-z]+(?=\d)/)?.[0], n = +p.k.slice(-2);
+  const sub = p.k[0] === "m" && !suit ? `大阿卡纳 · ${n}` : `${SUIT[suit]} · ${COURT[n - 1]}`;
+  $("cardIn").innerHTML =
+    `<div class="hd"><div class="big tc"><img src="${G}tarot/${p.k}.webp" style="transform:rotate(${p.rev ? 180 : 0}deg)"></div><div>` +
+    `<div class="nm glow">${esc(t.cn)}${p.rev ? " · 逆" : " · 正"}</div>` +
+    `<div class="sub">${esc(t.en)}　${sub}</div>` +
+    `<div class="kw">${t.kw.map(esc).join(" · ")}</div></div></div>` +
+    (p.pos ? `<h4>位置</h4><p>${esc(p.pos)}</p>` : "") +
+    `<h4>${p.rev ? "逆位" : "正位"}</h4><p>${esc(p.rev ? t.r : t.u)}</p>` +
+    `<p class="off">${p.rev ? "正位" : "逆位"}：${esc(p.rev ? t.u : t.r)}</p>` +
+    `<p class="fn">韦特牌 1909 原版，Pamela Colman Smith 画</p>`;
+  $("card").classList.add("show"); $("veil").classList.add("show"); $("card").scrollTop = 0;
+}
+function openCard(p) {
+  cardP = p; if (isT(p.k)) return openTarot(p); const b = BASE[p.k], M = MORE[p.k] || {}, still = M.still, cal = CAL[p.k];
+  const mine = p.rev ? b.reversed : b.upright, other = p.rev ? b.upright : b.reversed;
+  $("cardIn").innerHTML =
+    `<div class="hd"><div class="big">${pearlHTML({ ...p, pos: "" }, true).replace('<div class="in">', '<div class="in" style="position:absolute;inset:0">')}</div><div>` +
+    `<div class="nm glow">${esc(b.cn)}${still ? "" : p.rev ? " · 逆" : " · 正"}</div>` +
+    `<div class="sub">${esc(b.symbol || "（空白）")}　${esc(b.latin)}${b.aett >= 0 ? "　" + AETT[b.aett] + " 第 " + (b.i % 8 + 1) + " 颗" : ""}</div>` +
+    `<div class="kw">${(b.keywords || []).map(esc).join(" · ")}</div></div></div>` +
+    (p.pos ? `<h4>位置</h4><p>${esc(p.pos)}</p>` : "") +
+    `<h4>${still ? "意思" : p.rev ? "逆位" : "正位"}</h4><p>${esc(mine)}</p>` +
+    (!still && other ? `<p class="off">${p.rev ? "正位" : "逆位"}：${esc(other)}</p>` : "") +
+    (b.myth ? `<h4>来历</h4><p>${esc(b.myth)}</p>` : "") + (b.mythQuote ? `<div class="quote">${esc(b.mythQuote)}</div>` : "") +
+    (cal ? `<h4>它的日子</h4><p>${cal}<span class="fn">（近代整理）</span>${inCal(p.k) ? `　<span class="today">今天就在它的日子里</span>` : ""}</p>` : "");
+  $("card").classList.add("show"); $("veil").classList.add("show"); $("card").scrollTop = 0;
+}
+function closeCard() { $("card").classList.remove("show"); $("veil").classList.remove("show"); }
+$("veil").onclick = closeCard;
+$("ret").onclick = () => cardP && putOne(cardP);
+$("send").onclick = async () => {
+  const ps = pearls.filter((p) => p.drawn), name = (p) => (isT(p.k) ? TK[p.k].cn : BASE[p.k].cn) + (MORE[p.k]?.still ? "" : p.rev ? "（逆）" : "（正）"), DN = deck === "tarot" ? "塔罗" : "卢恩";
+  let note;
+  if (mode === "free") {
+    const r = cardP.round, rs = [...new Set(ps.map((p) => p.round))].sort((a, b) => a - b);
+    note = `${DN}随手抽，第 ${rs.indexOf(r) + 1} 轮（问题她心里有，没写）：` + ps.filter((p) => p.round === r).sort((a, b) => a.seq - b.seq).map(name).join("、") + `\n她点开的是：${name(cardP)}`;
+  } else note = `${DN}\n问题：${question || "（没写）"}\n阵：${SP()[mode].name}${upOnly ? "（只读正位）" : ""}\n` + ps.sort((a, b) => a.pi - b.pi).map((p) => `${p.pos}：${name(p)}`).join("\n");
+  try { const r = await api("/api/runes/ask", { note }); toast(r.busy ? "叫过了，我说完手上这句就来" : "叫过了，回聊天看我"); } catch (e) { toast("没叫到：" + e.message); }
+};
+
+$("go").onclick = () => flip();
+addEventListener("resize", () => { placePouch(); pearls.forEach((p) => p.el.style.setProperty("--s", (p.drawn ? dS() : S()) + "px")); placePlate(); scatter(); });
+setCloth(cloth(), true); loadLay(); pullRemote();
+placePouch(); build(); leftover();
+</script>
+</body>
+</html>
