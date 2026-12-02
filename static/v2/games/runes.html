@@ -122,6 +122,10 @@
   .pp.tc.down .back { filter: brightness(.86); }
   .pp.tc.on .back { box-shadow: 0 0 4px rgba(255,246,228,.95), 0 0 14px rgba(255,226,180,.75); }
   .pp.tc .face { object-fit: cover; }
+  .pp.tc.down .in { transition: transform .18s; }
+  .pp.tc.down { touch-action: none; }
+  .pp.tc.peek .in { transform: translateY(calc(var(--s) * -.35)); }
+  .pp.tc.on .in { transform: translateY(calc(var(--s) * -.8)); }
   #card .big.tc { width: 72px; height: 124px; }
   #card .big.tc img { left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
   #deckBtn { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 99px; border: 1px solid rgba(246,238,221,.25); background: rgba(20,24,40,.45);
@@ -258,13 +262,26 @@ function build() {
     const el = document.createElement("div"); el.className = "pp down" + (deck === "tarot" ? " tc" : "");
     const p = { el, k, seed: seeds[i % NP], rot: Math.floor(Math.random() * 360), tilt: Math.floor(Math.random() * 21) - 10, rev: false, on: false, drawn: false, pos: "" };
     el.innerHTML = pearlHTML(p, false); el.style.setProperty("--s", S() + "px");
-    el.onclick = () => tap(p);
+    el.onclick = () => { if (!(isT(p.k) && !p.drawn)) tap(p); };
     $("field").appendChild(el); pearls.push(p);
   });
   const o = pouchXY(); pearls.forEach((p) => put(p, o.x, o.y));
   requestAnimationFrame(() => requestAnimationFrame(scatter));
 }
+// 12-02 她要的：塔罗不撒满桌，叠成一把扇子放在下面，自己抽
+function fan() {
+  const free = pearls.filter((p) => !p.drawn), n = free.length, W = innerWidth, H = innerHeight, s = S();
+  const R = W * 1.5, half = Math.asin(Math.min(.95, (W - s * 1.6) / 2 / R)), drop = R * (1 - Math.cos(half));
+  const baseY = H - 168 - s * .86 - drop;
+  free.forEach((p, i) => {
+    const a = n > 1 ? -half + 2 * half * i / (n - 1) : 0;
+    p.on = false; p.el.classList.remove("on", "peek");
+    setTimeout(() => put(p, W / 2 + R * Math.sin(a), baseY + R * (1 - Math.cos(a)), a * 180 / Math.PI), i * 8);
+  });
+  updateBtns();
+}
 function scatter() {
+  if (deck === "tarot") return fan();
   const free = pearls.filter((p) => !p.drawn), sp = spots(free.length);
   free.forEach((p, i) => { p.on = false; p.el.classList.remove("on"); setTimeout(() => put(p, sp[i].x, sp[i].y, Math.random() * 360), i * 18); });
   updateBtns();
@@ -309,6 +326,16 @@ function layout() {
   const a = area(), free = pearls.filter((p) => !p.drawn && p.y < a.y0 - S() * .2);
   if (free.length) { const sp = spots(free.length); free.forEach((p, i) => put(p, sp[i].x, sp[i].y, Math.random() * 360)); }
 }
+let slide = null;
+function fanAt(x, y) { const e = document.elementFromPoint(x, y)?.closest(".pp.tc.down"); return e ? pearls.find((p) => p.el === e) : null; }
+function peek(p) { if (slide.p === p) return; slide.p?.el.classList.remove("peek"); slide.p = p; p?.el.classList.add("peek"); }
+$("field").addEventListener("pointerdown", (e) => {
+  const p = fanAt(e.clientX, e.clientY); if (!p || deck !== "tarot") return;
+  e.preventDefault(); slide = { p: null, id: e.pointerId }; peek(p);
+});
+addEventListener("pointermove", (e) => { if (slide && e.pointerId === slide.id) { const p = fanAt(e.clientX, e.clientY); if (p) peek(p); } });
+addEventListener("pointerup", (e) => { if (!slide || e.pointerId !== slide.id) return; const p = slide.p; p?.el.classList.remove("peek"); slide = null; if (p) tap(p); });
+addEventListener("pointercancel", () => { slide?.p?.el.classList.remove("peek"); slide = null; });
 function flip() {
   const chosen = pearls.filter((p) => p.on); if (!chosen.length) return;
   if (mode === "free") round++; else if (!inRound().length) round++;
@@ -321,7 +348,7 @@ function flip() {
     else { let k = 0; while (used.has(k)) k++; used.add(k); p.pi = k; p.pos = SP()[mode].pos[k]; }
     p.el.innerHTML = pearlHTML({ ...p, pos: "" }, false);
   });
-  layout();
+  layout(); if (deck === "tarot") setTimeout(fan, 400);   // 抽走的空位合拢
   chosen.forEach((p, j) => setTimeout(() => {
     p.el.classList.add("flip"); setTimeout(() => { p.el.innerHTML = pearlHTML(p, true); requestAnimationFrame(() => p.el.classList.remove("flip")); }, 230);
   }, 520 + j * 160));
@@ -335,7 +362,7 @@ function putOne(p) {
   p.drawn = false; p.rev = false; p.pos = ""; p.on = false; drawnCount--;
   p.el.classList.remove("drawn"); p.el.classList.add("down"); p.el.style.setProperty("--s", S() + "px"); p.el.innerHTML = pearlHTML(p, false);
   const o = pouchXY(); put(p, o.x, o.y);
-  setTimeout(() => { layout(); const sp = spots(1)[0]; put(p, sp.x, sp.y, Math.random() * 360); }, 480);
+  setTimeout(() => { layout(); if (deck === "tarot") return fan(); const sp = spots(1)[0]; put(p, sp.x, sp.y, Math.random() * 360); }, 480);
   if (mode === "free") stashFree(); else saveSpread();
   updateBtns();
 }
