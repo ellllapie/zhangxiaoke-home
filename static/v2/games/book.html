@@ -33,6 +33,17 @@ textarea{min-height:12em;resize:vertical}
 .row{display:block;width:100%;text-align:left;font:inherit;font-size:15px;color:inherit;background:none;border:0;border-bottom:1px dashed rgba(74,58,44,.18);padding:.5em 0;cursor:pointer}
 .row small{opacity:.5;font-size:12px;margin-left:.4em}
 .warn{color:#9a3b2c;font-size:14px;margin-bottom:.6em}
+.sec{font-size:clamp(12px,3.2vw,14px);letter-spacing:.3em;opacity:.55;margin:1.3em 0 .5em;padding-bottom:.25em;border-bottom:1px solid rgba(74,58,44,.18)}
+.sec:first-child{margin-top:0}
+.ing{display:flex;align-items:baseline;gap:.5em;padding:.32em 0;border-bottom:1px dashed rgba(74,58,44,.14);font-size:clamp(13px,3.6vw,16px);line-height:1.5}
+.ing .n{flex:none}.ing .e{font:11px/1.4 system-ui,sans-serif;opacity:.5}
+.ing .w{margin-left:auto;font:11px/1.4 system-ui,sans-serif;opacity:.55;text-align:right}
+.tm{font-size:clamp(13px,3.6vw,16px);line-height:1.8}.tm b{font-weight:400;opacity:.6;display:inline-block;min-width:3em}
+.src{font:12px/1.6 system-ui,sans-serif;opacity:.5;margin-top:1em}
+.acts{margin-top:.8em;display:flex;flex-wrap:wrap;align-items:center}
+.pill.del{margin-left:auto;border-color:rgba(154,59,44,.45);color:#9a3b2c}
+.st .ps{display:block;opacity:.55;font-size:10px}
+textarea::placeholder,input.in::placeholder{color:rgba(74,58,44,.45)}
 /* 目录：右边书页厚度那一条上 */
 #moon{position:fixed;right:4vw;top:max(14px,calc(50% - 63vw - 62px));width:46px;height:46px;z-index:4;cursor:pointer;filter:drop-shadow(0 0 3px rgba(70,45,25,.9)) drop-shadow(0 0 9px rgba(70,45,25,.55)) drop-shadow(0 0 10px rgba(255,255,255,.35))}
 .nav{position:fixed;right:1.5vw;top:calc(50% - 58vw);width:20vw;max-height:calc(116vw);overflow:auto;scrollbar-width:none;z-index:2;color:#fff;text-shadow:0 0 3px rgba(70,45,25,.9),0 0 9px rgba(70,45,25,.55)}
@@ -81,7 +92,7 @@ async function cached(path,key){
 // ── 数据 ──
 const CN={};(window.RUNES_BASE||[]).forEach((b)=>CN[b.latin]=b.cn);(window.TAROT||[]).forEach((t)=>CN[t[0]]=t[1]);
 const isT=(k)=>/^(m\d\d|(wands|cups|swords|pents)\d\d)$/.test(k||"");
-const SPREAD={odin:"奥丁单符",norn:"诺伦三符",cross:"十字",cast:"撒符",free:"随手抽",t1:"塔罗单张",t3:"塔罗三张",celtic:"凯尔特十字"};
+const SPREAD={odin:"奥丁单符",norn:"诺伦三符",cross:"十字",cast:"撒符",free:"随手抽",t1:"塔罗单张",t3:"塔罗三张",celtic:"凯尔特十字",seasons:"四季牌阵",year12:"十二月年运"};
 const INTENT={protection:"保护",love:"爱",prosperity:"丰盛",healing:"疗愈",purification:"净化",divination:"占卜",courage:"勇气",peace:"平静",creativity:"创造",luck:"好运",banishing:"驱逐",wisdom:"智慧",grounding:"扎根",beauty:"美",success:"成功",sleep:"睡眠",fertility:"生育",communication:"沟通",money:"金钱"};
 const KIND={herb:"草药",crystal:"水晶",color:"颜色"};
 const D={runes:null,notes:null,recipes:null,lib:null};
@@ -101,8 +112,9 @@ function subs(){ // 当前章节的条目：[id, 名字]
 
 // ── 每一章的页面：返回 [左页html, 右页html]；手机只看右页，所以手机上两页拼成一页 ──
 function stone(s){const sd=s.p??0,k=s.k,down=s.down||!k;
-  if(isT(k))return `<div class="st"><div class="pe tc"><img src="table/tarot/${k}.webp" style="transform:rotate(${s.rev?180:0}deg)"></div>${esc(CN[k]+(s.rev?"（逆）":""))}</div>`;
-  return `<div class="st"><div class="pe"><img class="pl" src="table/p/${sd%25}.webp" style="transform:translate(-50%,-50%) rotate(${(sd*47)%360}deg)">${!down&&k!=="WYRD"?`<img class="gl" src="table/g/${k}.webp" style="transform:translate(-50%,-50%) rotate(${s.rev?180:0}deg)">`:""}</div>${down?"背面":esc((CN[k]||k)+(s.rev?"（逆）":""))}</div>`}
+  if(isT(k))return `<div class="st"><div class="pe tc"><img src="table/tarot/${k}.webp" style="transform:rotate(${s.rev?180:0}deg)"></div>${esc(CN[k]+(s.rev?"（逆）":""))}${s.pos?`<span class="ps">${esc(s.pos)}</span>`:""}</div>`;
+  return `<div class="st"><div class="pe"><img class="pl" src="table/p/${sd%25}.webp" style="transform:translate(-50%,-50%) rotate(${(sd*47)%360}deg)">${!down&&k!=="WYRD"?`<img class="gl" src="table/g/${k}.webp" style="transform:translate(-50%,-50%) rotate(${s.rev?180:0}deg)">`:""}</div>${down?"背面":esc((CN[k]||k)+(s.rev?"（逆）":""))}${s.pos?`<span class="ps">${esc(s.pos)}</span>`:""}</div>`}
+const ACTS=`<div class="acts"><button class="pill" onclick="saveMemo()">存</button><a class="pill" style="text-decoration:none" href="runes.html">去占卜桌</a><button class="pill del" onclick="delRune()">删掉这一次</button></div>`;
 function pageRune(){
   if(!D.runes)return["<div class='empty'>在翻……</div>",""];
   const r=D.runes.find((x)=>x.id===st.id);
@@ -110,15 +122,19 @@ function pageRune(){
   if(r.rounds){const N="一二三四五六七八九十";   // 随手抽：一张桌子一篇，按轮次排，每轮问的什么她自己填
     return[`<h2>${esc(r.q||"随手抽")}</h2><div class="meta">${fmt(r.at)} · ${r.rounds.length} 轮${r.up?" · 只读正位":""}</div>`+r.rounds.map((x,i)=>`<div class="kv"><b>第${N[i]||i+1}轮</b></div><div class="stones">${x.stones.map(stone).join("")}</div>`).join(""),
      r.rounds.map((x,i)=>`<div class="kv"><b>第${N[i]||i+1}轮</b></div><textarea class="rq" data-i="${i}" style="min-height:3.6em" placeholder="问了什么，怎么读的">${esc(x.q||"")}</textarea>`).join("")+
-     `<div class="kv" style="margin-top:.8em"><b>后来</b></div><textarea id="memo" style="min-height:4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>
-     <div style="margin-top:.6em"><button class="pill" onclick="saveMemo()">存</button><a class="pill" style="text-decoration:none" href="runes.html">去占卜桌</a></div>`];}
+     `<div class="sec">占卜时</div><textarea id="desc" style="min-height:5em" placeholder="当时的心情、整张桌子连起来怎么读">${esc(r.desc||"")}</textarea>`+
+     `<div class="sec">后来</div><textarea id="memo" style="min-height:4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>`+ACTS];}
   return[`<h2>${esc(r.q||"（没写问题）")}</h2><div class="meta">${fmt(r.at)} · ${SPREAD[r.spread]||""}${r.up?" · 只读正位":""}</div><div class="stones">${r.stones.map(stone).join("")}</div>`,
-   `<div class="kv"><b>后来</b></div>${["中","一半","没有"].map((v)=>`<button class="pill${r.verdict===v?" on":""}" onclick="verdict('${v}')">${v==="中"?"应验了":v}</button>`).join("")}
-    <textarea id="memo" style="min-height:6em;margin-top:.4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>
-    <div style="margin-top:.6em"><button class="pill" onclick="saveMemo()">存</button><a class="pill" style="text-decoration:none" href="runes.html">去占卜桌</a></div>`];
+   `<div class="sec">问的是</div><input class="in" id="qin" value="${esc(r.q||"")}" placeholder="当时问了什么">`+
+    `<div class="sec">占卜时</div><textarea id="desc" style="min-height:7em" placeholder="每张牌怎么读，连起来说了什么，当时的感觉">${esc(r.desc||"")}</textarea>`+
+    `<div class="sec">后来</div>${["中","一半","没有"].map((v)=>`<button class="pill${r.verdict===v?" on":""}" onclick="verdict('${v}')">${v==="中"?"应验了":v}</button>`).join("")}
+    <textarea id="memo" style="min-height:5em;margin-top:.4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>`+ACTS];
 }
 async function verdict(v){const r=D.runes.find((x)=>x.id===st.id);r.verdict=r.verdict===v?"":v;draw();try{await api("/api/runes/book",{item:r})}catch(e){toast("没存上："+e.message)}}
-async function saveMemo(){const r=D.runes.find((x)=>x.id===st.id);r.memo=$("memo").value.trim().slice(0,300);if(r.rounds)document.querySelectorAll("textarea.rq").forEach((t)=>{r.rounds[+t.dataset.i].q=t.value.trim().slice(0,400)});try{await api("/api/runes/book",{item:r});toast("记下了")}catch(e){toast("没存上："+e.message)}}
+function keepRunes(){try{localStorage.setItem("bos.runes",JSON.stringify({items:D.runes}))}catch{}}
+async function delRune(){const r=D.runes.find((x)=>x.id===st.id);if(!r||!confirm("删掉这一次占卜？删了就找不回来了。"))return;
+  try{await api("/api/runes/book/delete",{id:r.id});D.runes=D.runes.filter((x)=>x.id!==r.id);keepRunes();st.id=null;draw();toast("删掉了")}catch(e){toast("没删掉："+e.message)}}
+async function saveMemo(){const r=D.runes.find((x)=>x.id===st.id);r.memo=$("memo").value.trim().slice(0,1000);r.desc=($("desc")?.value||"").trim().slice(0,2000);if($("qin"))r.q=$("qin").value.trim().slice(0,200);if(r.rounds)document.querySelectorAll("textarea.rq").forEach((t)=>{r.rounds[+t.dataset.i].q=t.value.trim().slice(0,400)});try{await api("/api/runes/book",{item:r});keepRunes();toast("存好了");draw()}catch(e){toast("没存上："+e.message)}}
 
 function pageNote(){
   if(!D.notes)return["<div class='empty'>在翻……</div>",""];
@@ -140,10 +156,11 @@ function pageRecipe(){
   if(!D.recipes)return["<div class='empty'>在翻……</div>",""];
   const r=D.recipes[+st.id];
   if(!r)return[`<h2>配方</h2><div class="meta">${D.recipes.length} 个</div>`,`<div class="empty">从右边挑一个。</div>`];
-  const ing=(r.ingredients||[]).map((i)=>i.herbCn&&i.herb?`${i.herbCn}（${i.herb}）`:i.herbCn||i.herb||i.name||String(i)).join(" · ");
-  const tm=r.timing?[r.timing.bestDay,r.timing.bestMoonPhase,r.timing.notes].filter(Boolean).join(" · "):"";
-  return[`<h2>${esc(r.name)}</h2><div class="meta">${(r.intent||[]).map((i)=>INTENT[i]||i).join(" · ")}</div>${r.description?`<div class="body">${esc(r.description)}</div>`:""}`,
-    `${ing?`<div class="kv"><b>材料</b>${esc(ing)}</div>`:""}${tm?`<div class="kv"><b>时机</b>${esc(tm)}</div>`:""}${r.instructions?`<div class="kv"><b>做法</b>${esc(r.instructions)}</div>`:""}`];
+  const ing=(r.ingredients||[]).map((i)=>typeof i==="string"?`<div class="ing"><span class="n">${esc(i)}</span></div>`:
+    `<div class="ing"><span class="n">${esc(i.herbCn||i.name||i.herb||"")}</span>${i.herbCn&&i.herb?`<span class="e">${esc(i.herb)}</span>`:""}<span class="w">${esc([...(i.powers||[]).slice(0,3)].join(" · "))}${i.element||i.planet?`<br>${esc([i.element,i.planet].filter(Boolean).join(" · "))}`:""}</span></div>`).join("");
+  const t=r.timing||{},tm=[["日子",t.bestDay],["月相",t.bestMoonPhase]].filter(([,v])=>v).map(([k,v])=>`<div class="tm"><b>${k}</b>${esc(v)}</div>`).join("")+(t.notes?`<div class="body" style="opacity:.8;margin-top:.3em">${esc(t.notes)}</div>`:"");
+  return[`<h2>${esc(r.name)}</h2><div class="meta">${r.nameEn?esc(r.nameEn)+" · ":""}${(r.intent||[]).map((i)=>INTENT[i]||i).join(" · ")}</div>${r.description?`<div class="body">${esc(r.description)}</div>`:""}${r.source?`<div class="src">出处：${esc(r.source)}</div>`:""}`,
+    `${ing?`<div class="sec">材料 · ${(r.ingredients||[]).length} 样</div>${ing}`:""}${tm?`<div class="sec">时机</div>${tm}`:""}${r.instructions?`<div class="sec">做法</div><div class="body">${esc(r.instructions)}</div>`:""}`];
 }
 
 function pageLib(){
