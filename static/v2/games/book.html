@@ -46,6 +46,20 @@ textarea{min-height:12em;resize:vertical}
 .pill.del{margin-left:auto;border-color:rgba(154,59,44,.45);color:#9a3b2c}
 .st .ps{display:block;opacity:.55;font-size:10px}
 textarea::placeholder,input.in::placeholder{color:rgba(74,58,44,.45)}
+.rtop{display:flex;align-items:center;gap:.6em;position:relative;margin-bottom:.2em}.rtop .meta{margin:0}
+.saved{font:11px system-ui;opacity:.4}
+.more{margin-left:auto;background:none;border:0;font:18px/1 system-ui;color:inherit;opacity:.45;padding:2px 4px;cursor:pointer}
+.menu{display:none;position:absolute;right:0;top:100%;z-index:5;background:#f6eedd;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:4px}
+.menu.on{display:block}.menu button{display:block;white-space:nowrap;background:none;border:0;font:13px system-ui;color:#9a3b2c;padding:8px 12px;cursor:pointer}
+textarea.w{display:block;width:100%;border:0;border-radius:0;padding:0;margin:0;background:transparent repeating-linear-gradient(transparent 0 calc(1.8em - 1px),rgba(74,58,44,.14) calc(1.8em - 1px) 1.8em) local;font-size:15px;line-height:1.8;min-height:1.8em;resize:none;overflow:hidden;outline:none}
+textarea.ttl{font-size:clamp(18px,4.8vw,24px);line-height:1.4;background:none;letter-spacing:.03em;margin-bottom:.6em}
+.rd{display:grid;grid-template-columns:1.4em 1fr;column-gap:.3em;margin-bottom:1em}
+.rd .rn{grid-row:span 2;font-size:13px;opacity:.4;padding-top:.3em}
+.rd .stones{margin:0 0 .3em}
+#desc{margin-top:.4em;min-height:3.6em}
+.later{display:flex;align-items:center;gap:.4em;margin:1.4em 0 .2em;padding-top:.7em;border-top:1px solid rgba(74,58,44,.15)}
+.lt{font-size:13px;letter-spacing:.2em;opacity:.5;margin-right:auto}
+.vd{background:none;border:0;font:12px system-ui;color:inherit;opacity:.45;padding:2px 4px;cursor:pointer}.vd.on{opacity:1;text-decoration:underline;text-underline-offset:3px}
 /* 目录：右边书页厚度那一条上 */
 #moon{position:fixed;right:4vw;top:max(14px,calc(50% - 63vw - 62px));width:46px;height:46px;z-index:4;cursor:pointer;filter:drop-shadow(0 0 3px rgba(70,45,25,.9)) drop-shadow(0 0 9px rgba(70,45,25,.55)) drop-shadow(0 0 10px rgba(255,255,255,.35))}
 .nav{position:fixed;right:1.5vw;top:calc(50% - 58vw);width:20vw;max-height:calc(116vw);overflow:auto;scrollbar-width:none;z-index:2;color:#fff;text-shadow:0 0 3px rgba(70,45,25,.9),0 0 9px rgba(70,45,25,.55)}
@@ -116,33 +130,39 @@ function subs(){ // 当前章节的条目：[id, 名字]
 function stone(s){const sd=s.p??0,k=s.k,down=s.down||!k;
   if(isT(k))return `<div class="st"><div class="pe tc"><img src="table/tarot/${k}.webp" style="transform:rotate(${s.rev?180:0}deg)"></div>${esc(CN[k]+(s.rev?"（逆）":""))}${s.pos?`<span class="ps">${esc(s.pos)}</span>`:""}</div>`;
   return `<div class="st"><div class="pe"><img class="pl" src="table/p/${sd%25}.webp" style="transform:translate(-50%,-50%) rotate(${(sd*47)%360}deg)">${!down&&k!=="WYRD"?`<img class="gl" src="table/g/${k}.webp" style="transform:translate(-50%,-50%) rotate(${s.rev?180:0}deg)">`:""}</div>${down?"背面":esc((CN[k]||k)+(s.rev?"（逆）":""))}${s.pos?`<span class="ps">${esc(s.pos)}</span>`:""}</div>`}
-const ACTS=`<div class="acts"><button class="pill go" onclick="saveMemo()">存</button><a class="pill" style="text-decoration:none" href="runes.html">去占卜桌</a><button class="pill del" onclick="delRune()">删掉这一次</button></div>`;
+// 12-03 改版：像在本子上写字。没有框、没有提示字、没有「存」按钮（写着就自己存）；删除收进右上角「⋯」。
+// 一次占卜从上往下：日子 → 问题（就是标题）→ 每一轮的符和这一轮写的字 → 整张连起来写的 → 后来。
 function pageRune(){
   if(!D.runes)return["<div class='empty'>在翻……</div>",""];
   const r=D.runes.find((x)=>x.id===st.id);
   if(!r)return[`<h2>占卜</h2><div class="meta">${D.runes.length} 次</div>`,`<div class="empty">${D.runes.length?"从右边挑一次来看。":"还没有。在占卜桌上抽一次，就会记在这里。"}</div>`];
-  if(r.rounds){const N="一二三四五六七八九十";   // 随手抽：一张桌子一篇，按轮次排，每轮问的什么她自己填
-    const tail=`<div class="sec">占卜时</div><textarea id="desc" style="min-height:5em" placeholder="当时的心情、整张桌子连起来怎么读">${esc(r.desc||"")}</textarea>`+
-     `<div class="sec">后来</div><textarea id="memo" style="min-height:4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>`+ACTS;
-    const ta=(x,i)=>`<textarea class="rq" data-i="${i}" style="min-height:3.6em" placeholder="问了什么，怎么读的">${esc(x.q||"")}</textarea>`;
-    // 12-03 手机上一页看完：每一轮的符下面紧跟着这一轮的框，不再先列一遍符、再列一遍框
-    if(!matchMedia("(min-aspect-ratio:1/1)").matches)
-      return[`<h2>${esc(r.q||"随手抽")}</h2><div class="meta">${fmt(r.at)} · ${r.rounds.length} 轮${r.up?" · 只读正位":""}</div>`+r.rounds.map((x,i)=>`<div class="rd"><div class="sec">第${N[i]||i+1}轮</div><div class="stones">${x.stones.map(stone).join("")}</div>${ta(x,i)}</div>`).join(""),tail];
-    return[`<h2>${esc(r.q||"随手抽")}</h2><div class="meta">${fmt(r.at)} · ${r.rounds.length} 轮${r.up?" · 只读正位":""}</div>`+r.rounds.map((x,i)=>`<div class="kv"><b>第${N[i]||i+1}轮</b></div><div class="stones">${x.stones.map(stone).join("")}</div>`).join(""),
-     r.rounds.map((x,i)=>`<div class="kv"><b>第${N[i]||i+1}轮</b></div><textarea class="rq" data-i="${i}" style="min-height:3.6em" placeholder="问了什么，怎么读的">${esc(x.q||"")}</textarea>`).join("")+
-     `<div class="sec">占卜时</div><textarea id="desc" style="min-height:5em" placeholder="当时的心情、整张桌子连起来怎么读">${esc(r.desc||"")}</textarea>`+
-     `<div class="sec">后来</div><textarea id="memo" style="min-height:4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>`+ACTS];}
-  return[`<h2>${esc(r.q||"（没写问题）")}</h2><div class="meta">${fmt(r.at)} · ${SPREAD[r.spread]||""}${r.up?" · 只读正位":""}</div><div class="stones">${r.stones.map(stone).join("")}</div>`,
-   `<div class="sec">问的是</div><input class="in" id="qin" value="${esc(r.q||"")}" placeholder="当时问了什么">`+
-    `<div class="sec">占卜时</div><textarea id="desc" style="min-height:7em" placeholder="每张牌怎么读，连起来说了什么，当时的感觉">${esc(r.desc||"")}</textarea>`+
-    `<div class="sec">后来</div>${["中","一半","没有"].map((v)=>`<button class="pill${r.verdict===v?" on":""}" onclick="verdict('${v}')">${v==="中"?"应验了":v}</button>`).join("")}
-    <textarea id="memo" style="min-height:5em;margin-top:.4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>`+ACTS];
+  const N="一二三四五六七八九十";
+  const head=`<div class="rtop"><span class="meta">${fmt(r.at)} · ${SPREAD[r.spread]||"卢恩"}${r.up?" · 只读正位":""}</span><span id="saved" class="saved"></span>`+
+    `<button class="more" onclick="moreMenu(event)">⋯</button><div class="menu" id="menu"><button onclick="delRune()">删掉这一次</button></div></div>`+
+    `<textarea class="ttl w" id="qin" rows="1" placeholder="问的是……">${esc(r.q||"")}</textarea>`;
+  const body=r.rounds
+    ? r.rounds.map((x,i)=>`<div class="rd"><div class="rn">${N[i]||i+1}</div><div class="stones">${x.stones.map(stone).join("")}</div>`+
+        `<textarea class="w rq" data-i="${i}" rows="1">${esc(x.q||"")}</textarea></div>`).join("")
+    : `<div class="stones">${r.stones.map(stone).join("")}</div>`;
+  const later=`<textarea class="w" id="desc" rows="2" placeholder="${r.rounds?"连起来读……":"写点什么……"}">${esc(r.desc||"")}</textarea>`+
+    `<div class="later"><span class="lt">后来</span>${["中","一半","没有"].map((v)=>`<button class="vd${r.verdict===v?" on":""}" onclick="verdict('${v}')">${v==="中"?"应验了":v}</button>`).join("")}</div>`+
+    `<textarea class="w" id="memo" rows="1">${esc(r.memo||"")}</textarea>`;
+  return[head+body,later];
 }
+function grow(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
+function moreMenu(e){e.stopPropagation();$("menu").classList.toggle("on")}
+document.addEventListener("click",()=>{const m=$("menu");if(m)m.classList.remove("on")});
+// 写着就存：停笔一秒存一次，离开这一格也存
+let saveT=null;
+document.addEventListener("input",(e)=>{if(!e.target.classList.contains("w"))return;grow(e.target);if(st.ch!=="占卜")return;
+  clearTimeout(saveT);if($("saved"))$("saved").textContent="";saveT=setTimeout(saveMemo,1000)});
+document.addEventListener("focusout",(e)=>{if(e.target.classList.contains("w")&&st.ch==="占卜"&&saveT){clearTimeout(saveT);saveT=null;saveMemo()}});
 async function verdict(v){const r=D.runes.find((x)=>x.id===st.id);r.verdict=r.verdict===v?"":v;draw();try{await api("/api/runes/book",{item:r})}catch(e){toast("没存上："+e.message)}}
 function keepRunes(){try{localStorage.setItem("bos.runes",JSON.stringify({items:D.runes}))}catch{}}
 async function delRune(){const r=D.runes.find((x)=>x.id===st.id);if(!r||!confirm("删掉这一次占卜？删了就找不回来了。"))return;
   try{await api("/api/runes/book/delete",{id:r.id});D.runes=D.runes.filter((x)=>x.id!==r.id);keepRunes();st.id=null;draw();toast("删掉了")}catch(e){toast("没删掉："+e.message)}}
-async function saveMemo(){const r=D.runes.find((x)=>x.id===st.id);r.memo=$("memo").value.trim().slice(0,1000);r.desc=($("desc")?.value||"").trim().slice(0,2000);if($("qin"))r.q=$("qin").value.trim().slice(0,200);if(r.rounds)document.querySelectorAll("textarea.rq").forEach((t)=>{r.rounds[+t.dataset.i].q=t.value.trim().slice(0,400)});try{await api("/api/runes/book",{item:r});keepRunes();toast("存好了");draw()}catch(e){toast("没存上："+e.message)}}
+async function saveMemo(){saveT=null;const r=D.runes.find((x)=>x.id===st.id);if(!r)return;r.memo=($("memo")?.value||"").trim().slice(0,1000);r.desc=($("desc")?.value||"").trim().slice(0,2000);if($("qin"))r.q=$("qin").value.trim().slice(0,200);if(r.rounds)document.querySelectorAll("textarea.rq").forEach((t)=>{r.rounds[+t.dataset.i].q=t.value.trim().slice(0,400)});
+  try{await api("/api/runes/book",{item:r});keepRunes();if($("saved"))$("saved").textContent="已存"}catch(e){toast("没存上："+e.message)}}
 
 function pageNote(){
   if(!D.notes)return["<div class='empty'>在翻……</div>",""];
@@ -186,7 +206,9 @@ function draw(){
   const [l,r]=P?P():[`<h2>巫术</h2>`,`<div class="empty">这一章还空着。仪式、咒语、月相里做过的事，下一步放进来。</div>`];
   const wide=matchMedia("(min-aspect-ratio:1/1)").matches;
   const keepTa=document.activeElement&&document.activeElement.id==="ta"?$("ta").value:null;
-  if(wide){$("L").innerHTML=l;$("R").innerHTML=r}else{$("L").innerHTML=l+r;$("R").innerHTML=""}
+  const typing=document.activeElement&&document.activeElement.classList.contains("w");
+  if(!typing){if(wide){$("L").innerHTML=l;$("R").innerHTML=r}else{$("L").innerHTML=l+r;$("R").innerHTML=""}
+    document.querySelectorAll("textarea.w").forEach(grow)}
   if(keepTa!==null&&$("ta"))$("ta").value=keepTa;
   const cur=st.ch==="资料"&&st.id&&!st.id.startsWith("kind:")?"kind:"+st.libKind:st.id;
   $("nav").innerHTML=st.fold?"":CH.map((c)=>`<div class="ch" onclick='go(${JSON.stringify(c)})'>${c}</div>`+(c===st.ch?subs().map(([id,n])=>`<div class="sub${id===cur?" on":""}" onclick='pick(${JSON.stringify(id)})'>${esc(n)}</div>`).join(""):"")).join("");
