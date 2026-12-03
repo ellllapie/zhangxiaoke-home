@@ -40,7 +40,9 @@ textarea{min-height:12em;resize:vertical}
 .ing .w{margin-left:auto;font:11px/1.4 system-ui,sans-serif;opacity:.55;text-align:right}
 .tm{font-size:clamp(13px,3.6vw,16px);line-height:1.8}.tm b{font-weight:400;opacity:.6;display:inline-block;min-width:3em}
 .src{font:12px/1.6 system-ui,sans-serif;opacity:.5;margin-top:1em}
-.acts{margin-top:.8em;display:flex;flex-wrap:wrap;align-items:center}
+.acts{position:sticky;bottom:0;margin-top:.8em;padding:1.1em 0 .4em;display:flex;flex-wrap:wrap;align-items:center;background:linear-gradient(rgba(240,229,208,0),#f0e5d0 40%)}
+.acts .pill{margin-bottom:0;padding:5px 14px;font-size:13px}.acts .pill.go{background:#4a3a2c;color:#f3ead8;border-color:#4a3a2c}
+.rd{margin-bottom:1.1em}.rd .stones{margin:.3em 0 .5em}
 .pill.del{margin-left:auto;border-color:rgba(154,59,44,.45);color:#9a3b2c}
 .st .ps{display:block;opacity:.55;font-size:10px}
 textarea::placeholder,input.in::placeholder{color:rgba(74,58,44,.45)}
@@ -114,12 +116,18 @@ function subs(){ // 当前章节的条目：[id, 名字]
 function stone(s){const sd=s.p??0,k=s.k,down=s.down||!k;
   if(isT(k))return `<div class="st"><div class="pe tc"><img src="table/tarot/${k}.webp" style="transform:rotate(${s.rev?180:0}deg)"></div>${esc(CN[k]+(s.rev?"（逆）":""))}${s.pos?`<span class="ps">${esc(s.pos)}</span>`:""}</div>`;
   return `<div class="st"><div class="pe"><img class="pl" src="table/p/${sd%25}.webp" style="transform:translate(-50%,-50%) rotate(${(sd*47)%360}deg)">${!down&&k!=="WYRD"?`<img class="gl" src="table/g/${k}.webp" style="transform:translate(-50%,-50%) rotate(${s.rev?180:0}deg)">`:""}</div>${down?"背面":esc((CN[k]||k)+(s.rev?"（逆）":""))}${s.pos?`<span class="ps">${esc(s.pos)}</span>`:""}</div>`}
-const ACTS=`<div class="acts"><button class="pill" onclick="saveMemo()">存</button><a class="pill" style="text-decoration:none" href="runes.html">去占卜桌</a><button class="pill del" onclick="delRune()">删掉这一次</button></div>`;
+const ACTS=`<div class="acts"><button class="pill go" onclick="saveMemo()">存</button><a class="pill" style="text-decoration:none" href="runes.html">去占卜桌</a><button class="pill del" onclick="delRune()">删掉这一次</button></div>`;
 function pageRune(){
   if(!D.runes)return["<div class='empty'>在翻……</div>",""];
   const r=D.runes.find((x)=>x.id===st.id);
   if(!r)return[`<h2>占卜</h2><div class="meta">${D.runes.length} 次</div>`,`<div class="empty">${D.runes.length?"从右边挑一次来看。":"还没有。在占卜桌上抽一次，就会记在这里。"}</div>`];
   if(r.rounds){const N="一二三四五六七八九十";   // 随手抽：一张桌子一篇，按轮次排，每轮问的什么她自己填
+    const tail=`<div class="sec">占卜时</div><textarea id="desc" style="min-height:5em" placeholder="当时的心情、整张桌子连起来怎么读">${esc(r.desc||"")}</textarea>`+
+     `<div class="sec">后来</div><textarea id="memo" style="min-height:4em" placeholder="后来怎么样了">${esc(r.memo||"")}</textarea>`+ACTS;
+    const ta=(x,i)=>`<textarea class="rq" data-i="${i}" style="min-height:3.6em" placeholder="问了什么，怎么读的">${esc(x.q||"")}</textarea>`;
+    // 12-03 手机上一页看完：每一轮的符下面紧跟着这一轮的框，不再先列一遍符、再列一遍框
+    if(!matchMedia("(min-aspect-ratio:1/1)").matches)
+      return[`<h2>${esc(r.q||"随手抽")}</h2><div class="meta">${fmt(r.at)} · ${r.rounds.length} 轮${r.up?" · 只读正位":""}</div>`+r.rounds.map((x,i)=>`<div class="rd"><div class="sec">第${N[i]||i+1}轮</div><div class="stones">${x.stones.map(stone).join("")}</div>${ta(x,i)}</div>`).join(""),tail];
     return[`<h2>${esc(r.q||"随手抽")}</h2><div class="meta">${fmt(r.at)} · ${r.rounds.length} 轮${r.up?" · 只读正位":""}</div>`+r.rounds.map((x,i)=>`<div class="kv"><b>第${N[i]||i+1}轮</b></div><div class="stones">${x.stones.map(stone).join("")}</div>`).join(""),
      r.rounds.map((x,i)=>`<div class="kv"><b>第${N[i]||i+1}轮</b></div><textarea class="rq" data-i="${i}" style="min-height:3.6em" placeholder="问了什么，怎么读的">${esc(x.q||"")}</textarea>`).join("")+
      `<div class="sec">占卜时</div><textarea id="desc" style="min-height:5em" placeholder="当时的心情、整张桌子连起来怎么读">${esc(r.desc||"")}</textarea>`+
