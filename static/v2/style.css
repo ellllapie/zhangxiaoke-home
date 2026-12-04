@@ -1906,3 +1906,6 @@ html.moyu .page[data-page="chat"] .lq-gl-canvas { display: none !important; }
 .cap .capts { margin-top: 10px; }
 .cap .capts:empty { display: none; }
 .cap .capts .tool { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 36px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-size: calc(13px * var(--fs, 1)); letter-spacing: .03em; text-align: left; cursor: pointer; }
+/* 12-04 聊天页顶栏的小办公位 */
+.chead .hb.deskbtn { width: 56px; padding: 0; display: flex; align-items: flex-end; justify-content: center; }
+.chead .deskbtn .deskpix { width: 54px; height: 27px; image-rendering: pixelated; image-rendering: crisp-edges; }

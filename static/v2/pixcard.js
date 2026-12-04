@@ -190,7 +190,34 @@ function tick() {
   for (const cv of live) { if (!cv.isConnected) { live.delete(cv); continue; } draw(cv, frame); }
   timer = live.size ? setTimeout(tick, 170) : 0;
 }
-function draw(cv, f) { const c = cv.getContext("2d"); c.clearRect(0, 0, W, H); (SCENES[cv.dataset.scene] || SCENES.door).draw(c, f); }
+function draw(cv, f) { const c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height); (DESK[cv.dataset.scene] || SCENES[cv.dataset.scene] || SCENES.door).draw(c, f); }
+
+// 12-04 聊天页顶栏的小办公位（她说要个像桌宠的小螃蟹）：36×18。工作间有活在跑就敲键盘、屏幕亮；没活就趴着打盹
+const DW = 36, DH = 18;
+function desk(c, f, busy) {
+  px(c, 0, 13, DW, 1, "#a07a52"); px(c, 0, 14, DW, 1, "#7d5c3c");
+  px(c, 2, 15, 1, 3, "#7d5c3c"); px(c, 33, 15, 1, 3, "#7d5c3c");
+  px(c, 20, 6, 10, 6, "#4a4f5c");
+  px(c, 21, 7, 8, 4, busy ? "#1f3b3a" : "#2a2d36");
+  if (busy) for (let i = 0; i < 3; i++) { const w = 2 + ((f + i * 2) % 5); px(c, 22, 7 + i + (i ? 0 : 0), Math.min(w, 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0"); }
+  px(c, 19, 12, 12, 1, "#8b909c");
+  px(c, 32, 10, 2, 3, "#f3eccd"); px(c, 34, 11, 1, 1, "#f3eccd");
+  if (busy && f % 4 < 2) px(c, 32, 8 - (f % 2), 1, 1, "#d8d2c2");
+}
+const DESK = {
+  desk_busy: { draw(c, f) { desk(c, f, true); crab(c, 6, 9, f, { sit: true, up: f % 2 === 0 }); } },
+  desk_idle: { draw(c, f) {
+    desk(c, f, false); crab(c, 6, 10, f, { sit: true, eyes: false });
+    const t = f % 18; if (t < 12) { px(c, 15 + (t >> 2), 6 - (t >> 2), 2, 1, "#9aa0b4"); px(c, 16 + (t >> 2), 5 - (t >> 2), 1, 1, "#9aa0b4"); }
+  } },
+};
+export function deskCanvas(busy) {
+  const cv = document.createElement("canvas");
+  cv.width = DW; cv.height = DH; cv.className = "deskpix"; cv.dataset.scene = busy ? "desk_busy" : "desk_idle";
+  draw(cv, 0);
+  if (io) io.observe(cv);
+  return cv;
+}
 const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => {
   for (const e of es) { if (e.isIntersecting && !calm()) live.add(e.target); else live.delete(e.target); }
   if (live.size && !timer) timer = setTimeout(tick, 170);
