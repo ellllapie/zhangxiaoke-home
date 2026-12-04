@@ -170,7 +170,10 @@ export function openGame(g) {
   if (vv) {
     const fitv = () => {
       if (!v.isConnected) { vv.removeEventListener("resize", fitv); vv.removeEventListener("scroll", fitv); return; }
-      v.style.bottom = "auto"; v.style.top = Math.max(0, vv.offsetTop) + "px"; v.style.height = Math.round(vv.height) + "px";
+      // 20:06 她说弹键盘时整页从最顶上滑下来：那是 iPhone 在把页面往上推，窗又跟着 offsetTop 追下来。
+      // 现在把那一推撤回去（滚回 0），窗只贴顶、只变矮，不再跟着滑
+      if (vv.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);
+      v.style.bottom = "auto"; v.style.top = "0px"; v.style.height = Math.round(vv.height) + "px";
     };
     vv.addEventListener("resize", fitv); vv.addEventListener("scroll", fitv); fitv();
   }
