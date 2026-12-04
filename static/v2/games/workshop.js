@@ -184,7 +184,9 @@ id0 ? open(id0) : list();
     if (document.activeElement !== n || n.closest(".bar")) return;
     const r = n.getBoundingClientRect(), barH = (document.querySelector(".bar") || {}).offsetHeight || 0;
     const room = window.innerHeight - barH;
-    if (r.top < 8 || r.bottom > room - 8) window.scrollBy({ top: r.top - Math.max(12, (room - r.height) / 3), behavior: "smooth" });
+    // 20:23 她说还会从上一次的位置滑到新位置：不再平滑滚、也不再挪到三分之一处，被挡了就一下挪到刚好露出来
+    if (r.bottom > room - 8) window.scrollBy(0, r.bottom - room + 16);
+    else if (r.top < 8) window.scrollBy(0, r.top - 16);
   };
   document.addEventListener("focusin", (e) => {
     if (!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
