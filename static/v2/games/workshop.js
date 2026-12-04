@@ -176,16 +176,19 @@ function sendBar() {
 const id0 = new URLSearchParams(location.search).get("id");
 id0 ? open(id0) : list();
 
-// 12-04 她说输入框没跟着键盘上来：工作间是开在 iframe 里的，iOS 不会替 iframe 把正在打字的框滚到看得见的地方。
-// 点进框里就自己把它滚到中间；键盘弹起来时把底下那条「发给小克改」先藏起来，不挡字
+// 12-04 输入框跟着键盘：外面那个窗会跟着键盘变矮（core.js openGame），这里等它变完，只滚一次，
+// 而且只在框真的被挡住时才滚。底栏里的「另外想说的」本来就贴着底，不用滚
 (function () {
-  const bar = () => document.querySelector(".bar");
+  let t = 0;
+  const show = (n) => {
+    if (document.activeElement !== n || n.closest(".bar")) return;
+    const r = n.getBoundingClientRect(), barH = (document.querySelector(".bar") || {}).offsetHeight || 0;
+    const room = window.innerHeight - barH;
+    if (r.top < 8 || r.bottom > room - 8) window.scrollBy({ top: r.top - Math.max(12, (room - r.height) / 3), behavior: "smooth" });
+  };
   document.addEventListener("focusin", (e) => {
     if (!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
-    const b = bar(); if (b) b.style.display = "none";
-    [120, 380, 700].forEach((t) => setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, t));
+    clearTimeout(t); t = setTimeout(() => show(e.target), 450);
   });
-  document.addEventListener("focusout", () => setTimeout(() => {
-    if (!/^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName || "")) { const b = bar(); if (b) b.style.display = ""; }
-  }, 150));
+  window.addEventListener("resize", () => { const a = document.activeElement; if (a && /^(TEXTAREA|INPUT)$/.test(a.tagName)) { clearTimeout(t); t = setTimeout(() => show(a), 120); } });
 })();

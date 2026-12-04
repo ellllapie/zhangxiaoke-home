@@ -164,6 +164,16 @@ export function openGame(g) {
     el("div", { class: "gb" }, el("button", { on: { click: () => v.remove() } }, "←"), el("b", {}, g.name || "小游戏")),
     el("iframe", { src: g.url, allow: "autoplay; fullscreen" }));
   document.body.append(v);
+  // 12-04 工作间里打字：iPhone 弹键盘不缩页面，焦点在 iframe 里时外面的 fit() 也不管，
+  // 所以这个窗自己贴着「看得见的那一块」，iframe 跟着变矮，输入框就落在键盘上面，不再上下晃
+  const vv = window.visualViewport;
+  if (vv) {
+    const fitv = () => {
+      if (!v.isConnected) { vv.removeEventListener("resize", fitv); vv.removeEventListener("scroll", fitv); return; }
+      v.style.bottom = "auto"; v.style.top = Math.max(0, vv.offsetTop) + "px"; v.style.height = Math.round(vv.height) + "px";
+    };
+    vv.addEventListener("resize", fitv); vv.addEventListener("scroll", fitv); fitv();
+  }
 }
 
 
