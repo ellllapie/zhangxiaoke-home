@@ -211,29 +211,59 @@ const DESK = {
     const t = f % 18; if (t < 12) { px(c, 15 + (t >> 2), 6 - (t >> 2), 2, 1, "#9aa0b4"); px(c, 16 + (t >> 2), 5 - (t >> 2), 1, 1, "#9aa0b4"); }
   } },
 };
-// 12-04 后来她说整条顶栏换成这个：120×28 一间小办公室，桌子放在左边（中间留给名字，右边留给按钮）
+// 12-04 后来她说整条顶栏换成这个。19:17 她说还能美化：画布宽度跟着顶栏的比例走（不再裁掉螃蟹），
+// 左边是桌子，中间墙上留给名字、顶上一串小灯（灯串），右边一扇窗、一盆植物；按钮浮在上面
 function office(c, f, busy) {
-  sky(c, "#f6d9e6", "#ead0e0");
-  px(c, 0, 22, W, 6, "#c9a98a"); px(c, 0, 22, W, 1, "#b38f70");
-  px(c, 70, 4, 16, 11, "#fff7fb"); px(c, 71, 5, 14, 9, busy ? "#ffe1b8" : "#b9d6ea"); px(c, 77, 5, 1, 9, "#fff7fb"); px(c, 71, 9, 14, 1, "#fff7fb");
-  if (!busy) { px(c, 80, 6, 3, 3, "#f3eccd"); px(c, 81, 6, 2, 2, "#b9d6ea"); } else px(c, 79, 6, 4, 4, "#ffd27a");
-  books(c, 100, 15); px(c, 98, 20, 16, 1, "#8a6a48");
-  plant(c, 112, 15);
-  const dx = 14, dy = 22;
-  px(c, dx, dy - 4, 30, 1, "#a07a52"); px(c, dx, dy - 3, 30, 1, "#7d5c3c"); px(c, dx + 1, dy - 2, 1, 2, "#7d5c3c"); px(c, dx + 28, dy - 2, 1, 2, "#7d5c3c");
-  px(c, dx + 16, dy - 12, 10, 7, "#4a4f5c"); px(c, dx + 17, dy - 11, 8, 5, busy ? "#1f3b3a" : "#2a2d36");
-  if (busy) for (let i = 0; i < 3; i++) px(c, dx + 18, dy - 10 + i * 1.5, Math.min(2 + ((f + i * 2) % 5), 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0");
-  px(c, dx + 15, dy - 5, 12, 1, "#8b909c");
-  px(c, dx + 27, dy - 7, 2, 3, "#fff7fb"); if (busy && f % 4 < 2) px(c, dx + 27, dy - 9 - (f % 2), 1, 1, "#ffffff");
-  if (busy) crab(c, dx + 3, dy - 9, f, { sit: true, up: f % 2 === 0 });
-  else { crab(c, dx + 3, dy - 8, f, { sit: true, eyes: false }); const t = f % 18; if (t < 12) px(c, dx + 12 + (t >> 2), dy - 12 - (t >> 2), 2, 1, "#9a86a8"); }
-  px(c, 0, 26, W, 2, "#ead0e0");
+  const w = c.canvas.width, h = H;
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#fbe6ef"); g.addColorStop(1, "#f3d6e3"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (let x = 3; x < w; x += 7) px(c, x, 0, 1, 21, "#f8dde9");
+  px(c, 0, 21, w, 1, "#e9c3d3");
+  // 地板：木条
+  px(c, 0, 22, w, 6, "#d7b393"); px(c, 0, 22, w, 1, "#c29a78");
+  for (let x = 5; x < w; x += 13) px(c, x, 23 + (x % 2), 1, 4, "#c7a283");
+  // 顶上一串小灯
+  for (let x = 2; x < w - 1; x++) { const y = 2 + Math.round(1.6 * Math.sin(x / (w / 6) * Math.PI) ** 2); px(c, x, y, 1, 1, "#b79aa8"); }
+  const cols = ["#ffd27a", "#ff9fb8", "#9fe3d0", "#c9b6ff"];
+  for (let i = 0, x = 6; x < w - 4; x += 9, i++) {
+    const y = 3 + Math.round(1.6 * Math.sin(x / (w / 6) * Math.PI) ** 2);
+    const on = busy ? (i + f) % 3 !== 0 : (i + (f >> 2)) % 4 !== 0;
+    px(c, x, y, 1, 2, on ? cols[i % 4] : "#e3c9d6"); if (on) px(c, x, y + 2, 1, 1, "#fff3d8");
+  }
+  // 左边：桌子、灯、电脑、杯子、螃蟹
+  const dx = 9, top = 18;
+  px(c, dx - 2, 25, 34, 2, "#e8a9c0"); px(c, dx - 1, 24, 32, 1, "#efbcd0");   // 小地毯
+  px(c, dx, top, 30, 1, "#b0865d"); px(c, dx, top + 1, 30, 1, "#8c6544"); px(c, dx + 1, top + 2, 1, 4, "#8c6544"); px(c, dx + 28, top + 2, 1, 4, "#8c6544");
+  px(c, dx + 2, top - 6, 1, 6, "#7a6a80"); px(c, dx + 1, top - 7, 4, 1, "#7a6a80"); px(c, dx + 3, top - 6, 3, 1, busy ? "#ffe9a8" : "#a99bb2");
+  if (busy) px(c, dx + 3, top - 5, 3, 1, "#fff4cf");
+  px(c, dx + 16, top - 9, 11, 7, "#4a4f5c"); px(c, dx + 17, top - 8, 9, 5, busy ? "#1f3b3a" : "#2a2d36");
+  if (busy) for (let i = 0; i < 3; i++) px(c, dx + 18, top - 7 + i * 1.5, Math.min(2 + ((f + i * 2) % 6), 7), 1, i === 1 ? "#f0c27a" : "#9fe3d0");
+  else px(c, dx + 25, top - 4, 1, 1, "#6fd58a");
+  px(c, dx + 20, top - 2, 3, 2, "#6b6f7c"); px(c, dx + 14, top - 1, 9, 1, "#9aa0ad");
+  px(c, dx + 26, top - 3, 2, 3, "#fff7fb"); px(c, dx + 28, top - 2, 1, 1, "#fff7fb");
+  if (busy && f % 4 < 2) px(c, dx + 26 + (f % 2), top - 5, 1, 1, "#ffffff");
+  if (busy) crab(c, dx + 4, top - 5, f, { sit: true, up: f % 2 === 0 });
+  else {
+    crab(c, dx + 4, top - 4, f, { sit: true, eyes: false });
+    const t = f % 18; if (t < 12) { px(c, dx + 13 + (t >> 2), top - 9 - (t >> 2), 2, 1, "#a58fb3"); px(c, dx + 14 + (t >> 2), top - 10 - (t >> 2), 1, 1, "#a58fb3"); }
+  }
+  // 右边：窗，窗外有活是太阳、没活是月亮
+  const wx = Math.round(w * 0.66);
+  px(c, wx, 6, 15, 11, "#fff7fb"); px(c, wx + 1, 7, 13, 9, busy ? "#bfe2f5" : "#3b4470");
+  if (busy) { px(c, wx + 8, 8, 4, 4, "#ffd27a"); px(c, wx + 2, 12, 5, 1, "#ffffff"); px(c, wx + 3, 11, 3, 1, "#ffffff"); }
+  else { px(c, wx + 8, 8, 3, 3, "#f3eccd"); px(c, wx + 9, 8, 2, 2, "#3b4470"); px(c, wx + 3, 9, 1, 1, "#e9e4ff"); px(c, wx + 5, 13, 1, 1, "#e9e4ff"); }
+  px(c, wx + 7, 7, 1, 9, "#fff7fb"); px(c, wx + 1, 11, 13, 1, "#fff7fb"); px(c, wx - 1, 17, 17, 1, "#e9c3d3");
+  // 墙角一盆高高的植物
+  const p = w - 8;
+  px(c, p, 19, 5, 4, "#c9805f"); px(c, p, 19, 5, 1, "#b06c4e");
+  px(c, p + 2, 12, 1, 7, "#5f9a4a"); px(c, p, 13, 2, 1, "#6fb055"); px(c, p + 3, 11, 2, 1, "#6fb055"); px(c, p - 1, 16, 3, 1, "#6fb055"); px(c, p + 3, 15, 3, 1, "#6fb055");
 }
 DESK.office_busy = { draw(c, f) { office(c, f, true); } };
 DESK.office_idle = { draw(c, f) { office(c, f, false); } };
 export function officeCanvas() {
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H; cv.className = "officepix"; cv.dataset.scene = "office_idle";
+  const fit = () => { const r = cv.getBoundingClientRect(); if (r.width && r.height) { const nw = Math.max(90, Math.round(H * r.width / r.height)); if (nw !== cv.width) { cv.width = nw; draw(cv, frame); } } };
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(cv);
   draw(cv, 0);
   if (io) io.observe(cv);
   return cv;

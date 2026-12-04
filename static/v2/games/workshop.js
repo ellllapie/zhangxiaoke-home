@@ -175,3 +175,17 @@ function sendBar() {
 
 const id0 = new URLSearchParams(location.search).get("id");
 id0 ? open(id0) : list();
+
+// 12-04 她说输入框没跟着键盘上来：工作间是开在 iframe 里的，iOS 不会替 iframe 把正在打字的框滚到看得见的地方。
+// 点进框里就自己把它滚到中间；键盘弹起来时把底下那条「发给小克改」先藏起来，不挡字
+(function () {
+  const bar = () => document.querySelector(".bar");
+  document.addEventListener("focusin", (e) => {
+    if (!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
+    const b = bar(); if (b) b.style.display = "none";
+    [120, 380, 700].forEach((t) => setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, t));
+  });
+  document.addEventListener("focusout", () => setTimeout(() => {
+    if (!/^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName || "")) { const b = bar(); if (b) b.style.display = ""; }
+  }, 150));
+})();
