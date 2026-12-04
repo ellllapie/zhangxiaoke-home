@@ -38,7 +38,8 @@ export async function render(scroll, page) {
   // 聊天页不用通用的滚动层：顶栏、消息、输入框三段
   scroll.remove();
   const head = el("header", { class: "chead" },
-    el("button", { class: "hb", "aria-label": "回首页", on: { click: () => (location.hash = "#/home") } }, "←"),
+    // 12-04 她说返回换成一扇门，像推门出去
+    el("button", { class: "hb doorbtn", "aria-label": "出门回首页", title: "出门回首页", on: { click: () => (location.hash = "#/home") } }, ic("door")),
     el("div", { class: "ct" }, el("div", { class: "cnrow" }, el("span", { class: "cmoon", title: "主窗口「我们」", "aria-hidden": "true" }, "☾"),
       applyTitle(el("div", { class: "cn", title: "点一下改名字", on: { click: titleFloat } }))),
       el("div", { class: "cs" }, statusEl = el("span", {}, "在"), ctxEl = el("span", { class: "ctx" }))),

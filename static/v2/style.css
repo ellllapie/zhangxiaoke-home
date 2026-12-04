@@ -1914,3 +1914,6 @@ html.moyu .page[data-page="chat"] .lq-gl-canvas { display: none !important; }
 .chead .deskbtn .deskpix { width: 64px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges; }
 .chead.deskhead .cn { text-shadow: 0 0 2px #fff7fb, 0 0 6px #fff7fb, 0 0 10px #fff7fb; }
 .chead.deskhead .cs { font-weight: 600; text-shadow: 0 0 2px #fff7fb, 0 0 6px #fff7fb; }
+
+/* 12-04 顶栏的返回换成一扇门 */
+.chead .doorbtn .ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
