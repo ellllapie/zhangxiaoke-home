@@ -77,6 +77,7 @@ from app.webpush import WebPush
 from app import slide as SL
 from app import recall as RC
 from app import letters
+from app import workshop as WS
 from app import tts as TTS
 from app.thoughts import Thoughts, STATUSES as THOUGHT_STATUSES, POCKET_MAX, similar as thought_similar, mask as thought_mask, ID_RE as THOUGHT_ID
 
@@ -2184,12 +2185,226 @@ def _sculpt_tool(spec: dict):
     return _f
 
 
+# ── 工作间：派一个 Sonnet 的我去 quiz-lab 里做测试（app/workshop.py 管记账） ─────────────
+# 一次只跑一份；做完在聊天窗口里把我叫起来（走「过一会儿回来」那条路），我只读那几行汇报。
+WS.init(DATA)
+WORKSHOP_MODEL = os.environ.get("WORKSHOP_MODEL", "claude-sonnet-4-6")
+WORKSHOP_TURNS = 80
+_ws_lock = asyncio.Lock()
+_ws_tasks: set = set()
+
+
+def _ws_prompt(j: dict) -> str:
+    rd = j["rounds"][-1]
+    head = f"这份活编号 {j['id']}，测试的文件夹是 quizzes/{j['quiz']}/。"
+    if len(j["rounds"]) > 1:
+        prev = "\n".join(f"- 第 {i + 1} 轮的汇报：{r.get('report') or '（没有）'}" for i, r in enumerate(j["rounds"][:-1]))
+        head += f"\n之前做过 {len(j['rounds']) - 1} 轮，文件里就是上一轮的结果：\n{prev}"
+    kind = "这一轮的任务" if rd["kind"] == "task" else "Ella 看过预览，这一轮照她的改动和批注改"
+    return f"{head}\n\n## {kind}\n{rd['input']}"
+
+
+def _ws_brief(t: str) -> str:
+    return re.sub(r"\s+", " ", t).strip()[:300]
+
+
+async def _ws_run(jid: str) -> None:
+    async with _ws_lock:
+        j = WS.get(jid)
+        if not j:
+            return
+        WS.update(jid, status="running")
+        WS.log(jid, "round", f"第 {len(j['rounds'])} 轮开始")
+        kw = dict(system_prompt=WS.SYSTEM, permission_mode="bypassPermissions", cwd=str(WS.LAB), setting_sources=[],
+                  max_turns=WORKSHOP_TURNS, model=WORKSHOP_MODEL,
+                  allowed_tools=["Read", "Write", "Edit", "Glob", "Grep", "Bash"])
+        wenv = _provider_env("wake")
+        if wenv:
+            kw["env"] = wenv
+        client = ClaudeSDKClient(options=ClaudeAgentOptions(**kw))
+        texts, final, spawned, err = [], None, set(), None
+        try:
+            async with _spawn_lock:
+                before = _child_pids()
+                try:
+                    await asyncio.wait_for(client.connect(), 120)
+                finally:
+                    spawned = _child_pids() - before
+            await client.query(_ws_prompt(j))
+            async for msg in client.receive_response():
+                if isinstance(msg, AssistantMessage):
+                    cur = []
+                    for b in msg.content:
+                        if isinstance(b, ToolUseBlock):
+                            inp = b.input or {}
+                            what = inp.get("file_path") or inp.get("command") or inp.get("pattern") or ""
+                            WS.log(jid, "tool", f"{b.name} {str(what)[:200]}")
+                            texts.clear()
+                        elif isinstance(b, TextBlock) and b.text.strip():
+                            cur.append(b.text)
+                            WS.log(jid, "text", b.text.strip())
+                    texts.extend(cur)
+                elif isinstance(msg, ResultMessage):
+                    final = msg.result
+                    if msg.is_error and not (final or texts):
+                        err = "; ".join(getattr(msg, "errors", None) or [msg.subtype])
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}"
+        finally:
+            try:
+                await asyncio.wait_for(client.disconnect(), 20)
+            except BaseException:
+                pass
+            await _reap(spawned)
+        report = (final or "\n".join(texts)).strip()[:1500]
+        if err and not report:
+            report = f"没做完：{err[:300]}"
+        WS.update(jid, status="error" if err and not final else "done", round={"report": report, "done": WS._now()})
+        WS.log(jid, "round", "这一轮结束" + (f"（{err[:200]}）" if err else ""))
+    # 做完了在聊天窗口里叫我：汇报就是 note
+    st = load_state()
+    item = {"id": hashlib.sha1(f"{time.time()}{jid}".encode()).hexdigest()[:6], "kind": "workshop",
+            "at": datetime.now(TZ).isoformat(timespec="minutes"), "set": "工作间",
+            "note": f"#{jid} {j['title']}（quizzes/{j['quiz']}）\n{report}"}
+    st["come_back"] = (st.get("come_back") or []) + [item]
+    save_state(st)
+
+
+def _ws_start(jid: str) -> None:
+    t = asyncio.create_task(_ws_run(jid))
+    _ws_tasks.add(t)
+    t.add_done_callback(_ws_tasks.discard)
+
+
+@tool("workshop",
+      "工作间：派一个跑 Sonnet 的我去 quiz-lab 仓库里做小测试（写题目、结果、文案，改完自己 commit 推上去）。"
+      "新活填 quiz（文件夹名，小写英文，比如 perfume）和 task（要做什么，写清楚：测什么、测谁、几种结果、语气，照 PROMPT.md 的填空）；"
+      "接着改一份旧活填 id 和 task。派出去马上返回，做完会在这个窗口里叫醒你，只带几行汇报。Ella 在 GAME 里的「工作间」能看预览、改字、批注。",
+      {"type": "object", "properties": {
+          "quiz": {"type": "string", "description": "新活的文件夹名，小写英文和横线"},
+          "id": {"type": "string", "description": "接着改的那份活的编号"},
+          "task": {"type": "string", "description": "这一轮要做什么"}},
+       "required": ["task"]})
+async def _t_workshop(args):
+    task = str(args.get("task") or "").strip()[:6000]
+    if not task:
+        return _cb_text("要写 task：这一轮做什么。")
+    jid = str(args.get("id") or "").strip()
+    if jid:
+        j = WS.get(jid)
+        if not j:
+            return _cb_text(f"没有编号 {jid} 的活，workshop_look 看看有哪些。")
+        if j.get("status") in ("running", "queued"):
+            return _cb_text(f"#{jid} 还在做，等它交回来再派下一轮。")
+        WS.add_round(jid, "task", task)
+    else:
+        quiz = str(args.get("quiz") or "").strip().lower()
+        if not WS.NAME_RE.match(quiz):
+            return _cb_text("quiz 要是小写英文开头的文件夹名，比如 perfume、oc-flower。")
+        j = WS.new_job(quiz, task)
+        jid = j["id"]
+    busy = "（前面还有一份在做，排在它后面）" if _ws_lock.locked() else ""
+    _ws_start(jid)
+    return _cb_text(f"派出去了：#{jid}{busy}。做完会在这个窗口里叫你。")
+
+
+@tool("workshop_look",
+      "看工作间：不填 id 列出最近几份活和状态；填 id 看那份每一轮的任务和汇报；log=true 再看干活日志的最后几十行（拿不准的时候才看，费上下文）。",
+      {"type": "object", "properties": {"id": {"type": "string"}, "log": {"type": "boolean"}}})
+async def _t_workshop_look(args):
+    jid = str(args.get("id") or "").strip()
+    if not jid:
+        jobs = WS.load()[:10]
+        if not jobs:
+            return _cb_text("工作间还是空的。")
+        return _cb_text("\n".join(f"#{j['id']} [{j['status']}] {j['title']} · quizzes/{j['quiz']} · {len(j['rounds'])} 轮 · {j['updated'][5:16]}" for j in jobs))
+    j = WS.get(jid)
+    if not j:
+        return _cb_text(f"没有 #{jid}。")
+    out = [f"#{j['id']} [{j['status']}] {j['title']} · quizzes/{j['quiz']}"]
+    for i, r in enumerate(j["rounds"]):
+        out.append(f"\n第 {i + 1} 轮（{r['kind']}，{r['at'][5:16]}）\n任务：{_ws_brief(r['input'])}\n汇报：{r.get('report') or '（还没交回）'}")
+    if args.get("log"):
+        out.append("\n日志：\n" + "\n".join(f"{x['at']} {x['t']} {_ws_brief(x['s'])[:200]}" for x in WS.read_log(jid, 40)))
+    return _cb_text("\n".join(out))
+
+
+def _ws_feedback(body: dict) -> str:
+    """网页上她改的字和批注，写成给工作间的这一轮任务。"""
+    lines = []
+    for e in (body.get("edits") or [])[:200]:
+        if isinstance(e, dict) and str(e.get("new", "")) != str(e.get("old", "")):
+            lines.append(f"- Ella 改了 {str(e.get('where'))[:80]}：\n  原来：{str(e.get('old'))[:2000]}\n  改成（原样照抄）：{str(e.get('new'))[:2000]}")
+    for n in (body.get("notes") or [])[:200]:
+        if isinstance(n, dict) and str(n.get("text", "")).strip():
+            lines.append(f"- 批注 {str(n.get('where'))[:80]}：{str(n.get('text')).strip()[:1000]}")
+    extra = str(body.get("extra") or "").strip()[:3000]
+    if extra:
+        lines.append(f"- 她另外说：{extra}")
+    return "\n".join(lines)
+
+
+@app.get("/api/workshop")
+async def ws_list(request: Request):
+    require_auth(request)
+    return {"jobs": [{k: j.get(k) for k in ("id", "quiz", "title", "status", "created", "updated")} | {"rounds": len(j["rounds"])} for j in WS.load()[:50]]}
+
+
+@app.get("/api/workshop/{jid}")
+async def ws_get(request: Request, jid: str):
+    require_auth(request)
+    j = WS.get(jid)
+    if not j:
+        raise HTTPException(404, "没有这份")
+    return {"job": j, "log": WS.read_log(jid, 200)}
+
+
+@app.post("/api/workshop")
+async def ws_new(request: Request):
+    """她在网页上自己派一份新活（也可以只在聊天里叫我派）。"""
+    require_auth(request)
+    b = await request.json()
+    quiz, task = str(b.get("quiz") or "").strip().lower(), str(b.get("task") or "").strip()[:6000]
+    if not WS.NAME_RE.match(quiz) or not task:
+        raise HTTPException(400, "文件夹名要小写英文，任务不能空")
+    j = WS.new_job(quiz, task)
+    _ws_start(j["id"])
+    return {"ok": True, "id": j["id"]}
+
+
+@app.post("/api/workshop/{jid}/send")
+async def ws_send(request: Request, jid: str):
+    """她改好的字、写好的批注，一起发出去，工作间接着改一轮。"""
+    require_auth(request)
+    j = WS.get(jid)
+    if not j:
+        raise HTTPException(404, "没有这份")
+    if j.get("status") in ("running", "queued"):
+        raise HTTPException(409, "还在做，等这一轮交回来")
+    text = _ws_feedback(await request.json())
+    if not text:
+        raise HTTPException(400, "没有改动也没有批注")
+    WS.add_round(jid, "notes", text)
+    _ws_start(jid)
+    return {"ok": True}
+
+
+@app.get("/ws/p/{quiz}/{sub:path}")
+async def ws_preview(request: Request, quiz: str, sub: str = ""):
+    """预览：quiz-lab 里这份测试本来的样子（不经过 /srv/quiz，没上线也能看）。"""
+    require_auth(request)
+    p = WS.preview_file(quiz, sub)
+    if not p or not p.is_file():
+        raise HTTPException(404, "还没有这个文件")
+    return FileResponse(p, headers={"Cache-Control": "no-store"})
+
+
 _SCULPT_SDK = [_sculpt_tool(t) for t in SCULPT_TOOLS]
 _LETTER_TOOLS = [_t_letters, _t_letter_read, _t_letter_reply, _t_letter_note]
 
 _HOME_MCP = create_sdk_mcp_server(name="home", version="1.0.0",
                                   tools=[_t_come_back, _t_come_back_list, _t_come_back_cancel, _t_switch_model, _t_note_chat,
-                                         _t_beads_view, _t_beads_paint, _t_beads_book, _t_stickers, _t_weather, _t_greeting, _t_phone, _t_island_book, _t_memo_read, _t_memo_write, _t_kelivo_search, _t_kelivo_read, _t_chat_image, _t_dreams, *_LETTER_TOOLS, *_THOUGHT_TOOLS, *_PAINT_SDK, *_SCULPT_SDK])
+                                         _t_beads_view, _t_beads_paint, _t_beads_book, _t_stickers, _t_weather, _t_greeting, _t_phone, _t_island_book, _t_memo_read, _t_memo_write, _t_kelivo_search, _t_kelivo_read, _t_chat_image, _t_dreams, *_LETTER_TOOLS, *_THOUGHT_TOOLS, *_PAINT_SDK, *_SCULPT_SDK, _t_workshop, _t_workshop_look])
 _BRIDGE_MCP = create_sdk_mcp_server(name="bridge", version="1.0.0", tools=[_t_note_wake, _t_weather, _t_greeting, _t_phone, _t_island_book, _t_memo_read, _t_memo_write, _t_kelivo_search, _t_kelivo_read, _t_dreams, *_LETTER_TOOLS, *_THOUGHT_TOOLS])
 
 
@@ -2213,6 +2428,11 @@ async def _run_come_back(item: dict) -> None:
                         "（这是 Ella 在卢恩页上点了「让小克读」，上面是她刚抽出来的阵。她多半正等着。"
                         "页面上已经给过每颗的标准解读了，你别复述那些，像平常一样用你自己的话把这几颗连起来读给她，"
                         "贴着她的问题和她最近的日子说。不用调工具。）")
+        elif item.get("kind") == "workshop":
+            msg_text = (f'<come-back set="工作间">{item.get("note", "")}</come-back>\n'
+                        "（这是工作间里那个 Sonnet 的我做完了一轮，上面是它交回来的汇报，不是 Ella 发的。"
+                        "跟她简短说一声做好了、哪里拿不准，让她去 GAME 里的「工作间」看预览。整份内容不用读进来，"
+                        "她要你看哪一段再用 workshop_look 或者读文件。）")
         elif item.get("kind") == "poke":
             lu = _ts(st.get("last_user_at"))
             gone = _dur((datetime.now(TZ) - lu).total_seconds()) if lu else "好一阵"
@@ -3767,6 +3987,7 @@ BUILTIN_GAMES = [
     {"name": "美人鱼寻珠", "icon": "🧜‍♀️", "url": "/static/v2/games/pearl-dive.html"},
     {"name": "精灵仙女", "icon": "🧚", "url": "/static/v2/games/fairy-glade.html"},
     {"name": "坠星", "icon": "🌠", "url": "/static/v2/games/starfall.html"},
+    {"name": "工作间", "icon": "🧪", "url": "/static/v2/games/workshop.html"},   # 12-04 小测试的工作间：预览、改字、批注
 ]
 
 
