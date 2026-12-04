@@ -3,7 +3,7 @@
 // 标题下面那行小字是额度。旧窗口、整理窗口、Kelivo 档案从卡片上的「旧窗口」进原来那个面板。
 import { el, api, cached, fmtTime, openFloat, viewImg, uploadImage, openGame } from "./core.js";
 import { applyCard, applyTitle, look, saveLook, DEFAULTS, rgba } from "./look.js";
-import { pickScene, sceneLabel, pixCanvas, officeCanvas, deskCanvas } from "./pixcard.js";
+import { pickScene, sceneLabel, pixCanvas, officeCanvas, deskCanvas, smallCanvas } from "./pixcard.js";
 import { md, inline, esc, playFx, hideOpenFx, prettyTool, toolDetail, prettyModel, setStickers, stickerList, stickerKey, userHtml, STK_ONLY, VOICE_ONLY, quotable, splitSay, cleanForTts } from "./text.js";
 import { openThoughts, THOUGHT_WRITES } from "./thoughts.js";
 import { openCall } from "./call.js";
@@ -38,14 +38,15 @@ export async function render(scroll, page) {
   // 聊天页不用通用的滚动层：顶栏、消息、输入框三段
   scroll.remove();
   const head = el("header", { class: "chead" },
-    el("button", { class: "hb", "aria-label": "回首页", on: { click: () => (location.hash = "#/home") } }, "←"),
+    // 12-04 她说返回换成一扇门，像推门出去
+    el("button", { class: "hb doorbtn", "aria-label": "出门回首页", title: "出门回首页", on: { click: () => (location.hash = "#/home") } }, ic("door")),
     el("div", { class: "ct" }, el("div", { class: "cnrow" }, el("span", { class: "cmoon", title: "主窗口「我们」", "aria-hidden": "true" }, "☾"),
       applyTitle(el("div", { class: "cn", title: "点一下改名字", on: { click: titleFloat } }))),
       el("div", { class: "cs" }, statusEl = el("span", {}, "在"), ctxEl = el("span", { class: "ctx" }))),
     // 10/19 拿掉了 ≡；右上角换成一只细线小水母，点开那张卡片：窗口、额度、模型、MCP
     // 11-13 她说旧版网页电话不用了（现在都走 ringringring 的 Linphone），这个位置换成留言墙
-    el("button", { class: "hb callbtn", "aria-label": "留言墙", title: "留言墙", on: { click: () => openNotes() } }, lineIcon("msg")),
-    capBtn = el("button", { class: "hb capbtn", "aria-label": "窗口和设置", "aria-expanded": "false", on: { click: () => toggleCap() } }, jelly()));
+    el("button", { class: "hb callbtn", "aria-label": "留言墙", title: "留言墙", on: { click: () => openNotes() } }, lineIcon("msg"), smallCanvas("board")),
+    capBtn = el("button", { class: "hb capbtn", "aria-label": "窗口和设置", "aria-expanded": "false", on: { click: () => toggleCap() } }, jelly(), smallCanvas("tank")));
   headEl = head;
   deskBg(head);
   applyGlow();
