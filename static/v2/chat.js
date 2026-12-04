@@ -13,6 +13,7 @@ const PAGE = "chat";
 let ctxEl, headEl, capBtn, capEl = null, capScrim = null, chatEl = null;
 let log, wrap, input, sendBtn, statusEl, tray, mpick, stkPanel, stkErr = "", busy = false, pending = [], viewing = null, channel = "sub";
 
+// 12-04 她说工作间放在 GAME 里不起眼，要个像桌宠的小螃蟹；后来说放在最上面「章小克」那几个字旁边。
 // 小办公位：一分钟看一次工作间有没有活在跑
 let deskT = 0;
 function deskBtn() {
@@ -34,13 +35,11 @@ export async function render(scroll, page) {
   scroll.remove();
   const head = el("header", { class: "chead" },
     el("button", { class: "hb", "aria-label": "回首页", on: { click: () => (location.hash = "#/home") } }, "←"),
-    el("div", { class: "ct" }, el("div", { class: "cnrow" }, el("span", { class: "cmoon", title: "主窗口「我们」", "aria-hidden": "true" }, "☾"),
+    el("div", { class: "ct" }, el("div", { class: "cnrow" }, deskBtn(), el("span", { class: "cmoon", title: "主窗口「我们」", "aria-hidden": "true" }, "☾"),
       applyTitle(el("div", { class: "cn", title: "点一下改名字", on: { click: titleFloat } }))),
       el("div", { class: "cs" }, statusEl = el("span", {}, "在"), ctxEl = el("span", { class: "ctx" }))),
     // 10/19 拿掉了 ≡；右上角换成一只细线小水母，点开那张卡片：窗口、额度、模型、MCP
     // 11-13 她说旧版网页电话不用了（现在都走 ringringring 的 Linphone），这个位置换成留言墙
-    // 12-04 她说工作间放在 GAME 里不起眼，在聊天页给我搭个小办公位：像素小螃蟹，有活敲键盘，没活打盹，点一下进工作间
-    deskBtn(),
     el("button", { class: "hb callbtn", "aria-label": "留言墙", title: "留言墙", on: { click: () => openNotes() } }, lineIcon("msg")),
     capBtn = el("button", { class: "hb capbtn", "aria-label": "窗口和设置", "aria-expanded": "false", on: { click: () => toggleCap() } }, jelly()));
   headEl = head;
