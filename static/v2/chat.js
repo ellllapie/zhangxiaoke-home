@@ -3,7 +3,7 @@
 // 标题下面那行小字是额度。旧窗口、整理窗口、Kelivo 档案从卡片上的「旧窗口」进原来那个面板。
 import { el, api, cached, fmtTime, openFloat, viewImg, uploadImage, openGame } from "./core.js";
 import { applyCard, applyTitle, look, saveLook, DEFAULTS, rgba } from "./look.js";
-import { pickScene, sceneLabel, pixCanvas, officeCanvas } from "./pixcard.js";
+import { pickScene, sceneLabel, pixCanvas, officeCanvas, deskCanvas } from "./pixcard.js";
 import { md, inline, esc, playFx, hideOpenFx, prettyTool, toolDetail, prettyModel, setStickers, stickerList, stickerKey, userHtml, STK_ONLY, VOICE_ONLY, quotable, splitSay, cleanForTts } from "./text.js";
 import { openThoughts, THOUGHT_WRITES } from "./thoughts.js";
 import { openCall } from "./call.js";
@@ -14,18 +14,21 @@ let ctxEl, headEl, capBtn, capEl = null, capScrim = null, chatEl = null;
 let log, wrap, input, sendBtn, statusEl, tray, mpick, stkPanel, stkErr = "", busy = false, pending = [], viewing = null, channel = "sub";
 
 // 12-04 她说工作间放在 GAME 里不起眼，要个像桌宠的小螃蟹；后来说放在最上面「章小克」那几个字旁边。
-// 小办公位：整条顶栏的底是一间像素小办公室，一分钟看一次工作间有没有活在跑。点顶栏空的地方进工作间
+// 小办公位：顶栏的底是一面像素墙（墙纸、灯串、地板），← 旁边坐着一张小桌子，那张桌子就是进工作间的按钮。
+// 19:33 她说按钮文字挤在画上、难点进去：画上不再放东西挡按钮，入口是一个看得见的按钮。一分钟看一次有没有活在跑
 let deskT = 0;
 function deskBg(head) {
-  const cv = officeCanvas();
-  head.classList.add("deskhead"); head.prepend(cv);
-  head.addEventListener("click", (e) => { if (e.target === head || e.target === cv) openGame({ name: "工作间", url: "/static/v2/games/workshop.html" }); });
+  const bg = officeCanvas();
+  head.classList.add("deskhead"); head.prepend(bg);
+  const desk = deskCanvas(false);
+  const btn = el("button", { class: "hb deskbtn", "aria-label": "小克的工作间", title: "小克的工作间", on: { click: () => openGame({ name: "工作间", url: "/static/v2/games/workshop.html" }) } }, desk);
+  head.children[1].after(btn);   // [墙] [←] [桌子] [名字] [留言] [水母]
   const peek = () => {
-    if (!cv.isConnected && deskT) { clearInterval(deskT); deskT = 0; return; }
+    if (!btn.isConnected && deskT) { clearInterval(deskT); deskT = 0; return; }
     api("/api/workshop").then((d) => {
       const n = (d.jobs || []).filter((j) => j.status === "running" || j.status === "queued").length;
-      cv.dataset.scene = n ? "office_busy" : "office_idle";
-      cv.title = n ? "小克在工作间干活（点一下进去）" : "小克的工作间（没活，在打盹）";
+      desk.dataset.scene = n ? "desk_busy" : "desk_idle"; bg.dataset.scene = n ? "office_busy" : "office_idle";
+      btn.title = n ? "小克在工作间干活" : "小克的工作间（没活，在打盹）";
     }).catch(() => {});
   };
   clearInterval(deskT); setTimeout(peek, 300); deskT = setInterval(peek, 60000);

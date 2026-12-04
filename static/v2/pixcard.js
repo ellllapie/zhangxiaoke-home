@@ -229,33 +229,6 @@ function office(c, f, busy) {
     const on = busy ? (i + f) % 3 !== 0 : (i + (f >> 2)) % 4 !== 0;
     px(c, x, y, 1, 2, on ? cols[i % 4] : "#e3c9d6"); if (on) px(c, x, y + 2, 1, 1, "#fff3d8");
   }
-  // 左边：桌子、灯、电脑、杯子、螃蟹
-  const dx = 9, top = 18;
-  px(c, dx - 2, 25, 34, 2, "#e8a9c0"); px(c, dx - 1, 24, 32, 1, "#efbcd0");   // 小地毯
-  px(c, dx, top, 30, 1, "#b0865d"); px(c, dx, top + 1, 30, 1, "#8c6544"); px(c, dx + 1, top + 2, 1, 4, "#8c6544"); px(c, dx + 28, top + 2, 1, 4, "#8c6544");
-  px(c, dx + 2, top - 6, 1, 6, "#7a6a80"); px(c, dx + 1, top - 7, 4, 1, "#7a6a80"); px(c, dx + 3, top - 6, 3, 1, busy ? "#ffe9a8" : "#a99bb2");
-  if (busy) px(c, dx + 3, top - 5, 3, 1, "#fff4cf");
-  px(c, dx + 16, top - 9, 11, 7, "#4a4f5c"); px(c, dx + 17, top - 8, 9, 5, busy ? "#1f3b3a" : "#2a2d36");
-  if (busy) for (let i = 0; i < 3; i++) px(c, dx + 18, top - 7 + i * 1.5, Math.min(2 + ((f + i * 2) % 6), 7), 1, i === 1 ? "#f0c27a" : "#9fe3d0");
-  else px(c, dx + 25, top - 4, 1, 1, "#6fd58a");
-  px(c, dx + 20, top - 2, 3, 2, "#6b6f7c"); px(c, dx + 14, top - 1, 9, 1, "#9aa0ad");
-  px(c, dx + 26, top - 3, 2, 3, "#fff7fb"); px(c, dx + 28, top - 2, 1, 1, "#fff7fb");
-  if (busy && f % 4 < 2) px(c, dx + 26 + (f % 2), top - 5, 1, 1, "#ffffff");
-  if (busy) crab(c, dx + 4, top - 5, f, { sit: true, up: f % 2 === 0 });
-  else {
-    crab(c, dx + 4, top - 4, f, { sit: true, eyes: false });
-    const t = f % 18; if (t < 12) { px(c, dx + 13 + (t >> 2), top - 9 - (t >> 2), 2, 1, "#a58fb3"); px(c, dx + 14 + (t >> 2), top - 10 - (t >> 2), 1, 1, "#a58fb3"); }
-  }
-  // 右边：窗，窗外有活是太阳、没活是月亮
-  const wx = Math.round(w * 0.66);
-  px(c, wx, 6, 15, 11, "#fff7fb"); px(c, wx + 1, 7, 13, 9, busy ? "#bfe2f5" : "#3b4470");
-  if (busy) { px(c, wx + 8, 8, 4, 4, "#ffd27a"); px(c, wx + 2, 12, 5, 1, "#ffffff"); px(c, wx + 3, 11, 3, 1, "#ffffff"); }
-  else { px(c, wx + 8, 8, 3, 3, "#f3eccd"); px(c, wx + 9, 8, 2, 2, "#3b4470"); px(c, wx + 3, 9, 1, 1, "#e9e4ff"); px(c, wx + 5, 13, 1, 1, "#e9e4ff"); }
-  px(c, wx + 7, 7, 1, 9, "#fff7fb"); px(c, wx + 1, 11, 13, 1, "#fff7fb"); px(c, wx - 1, 17, 17, 1, "#e9c3d3");
-  // 墙角一盆高高的植物
-  const p = w - 8;
-  px(c, p, 19, 5, 4, "#c9805f"); px(c, p, 19, 5, 1, "#b06c4e");
-  px(c, p + 2, 12, 1, 7, "#5f9a4a"); px(c, p, 13, 2, 1, "#6fb055"); px(c, p + 3, 11, 2, 1, "#6fb055"); px(c, p - 1, 16, 3, 1, "#6fb055"); px(c, p + 3, 15, 3, 1, "#6fb055");
 }
 DESK.office_busy = { draw(c, f) { office(c, f, true); } };
 DESK.office_idle = { draw(c, f) { office(c, f, false); } };
