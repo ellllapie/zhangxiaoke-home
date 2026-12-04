@@ -1908,6 +1908,6 @@ html.moyu .page[data-page="chat"] .lq-gl-canvas { display: none !important; }
 .cap .capts .tool { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 36px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-size: calc(13px * var(--fs, 1)); letter-spacing: .03em; text-align: left; cursor: pointer; }
 /* 12-04 聊天页顶栏整条换成一间像素小办公室（pixcard.js officeCanvas），按钮和名字浮在上面 */
 .chead.deskhead { position: relative; overflow: hidden; cursor: pointer; }
-.chead.deskhead .officepix { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 75%; image-rendering: pixelated; image-rendering: crisp-edges; z-index: 0; }
+.chead.deskhead .officepix { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; z-index: 0; }
 .chead.deskhead > :not(.officepix) { position: relative; z-index: 1; }
 .chead.deskhead .cn, .chead.deskhead .cs { text-shadow: 0 0 3px #fff7fb, 0 0 6px #fff7fb; }
