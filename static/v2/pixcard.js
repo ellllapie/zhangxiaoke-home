@@ -269,6 +269,14 @@ DESK.tank = { draw(c, f) {
   const b = f % 20; if (b < 10) px(c, 12, 11 - b, 1, 1, "#e8f6fb");
   px(c, 0, 15, 18, 1, "#6d4b32"); px(c, 2, 16, 1, 2, "#6d4b32"); px(c, 15, 16, 1, 2, "#6d4b32");
 } };
+// 19:53 她说门要画成真正的门：木门、门框、门把手、上面一块小玻璃、门口一块垫子
+DESK.exit = { draw(c, f) {
+  px(c, 3, 0, 12, 16, "#7d5c3c"); px(c, 4, 1, 10, 15, "#c98f5e");
+  px(c, 5, 2, 8, 5, "#b77d4f"); px(c, 6, 3, 6, 3, "#cfeaf5"); px(c, 6, 3, 2, 1, "#fff");
+  px(c, 5, 8, 8, 7, "#b77d4f"); px(c, 6, 9, 6, 5, "#c98f5e");
+  px(c, 11, 9, 2, 2, f % 12 < 2 ? "#fff3b0" : "#f0c27a");
+  px(c, 1, 16, 16, 2, "#e9a6bf"); px(c, 2, 16, 14, 1, "#f5c3d4");
+} };
 export function smallCanvas(scene) {
   const cv = document.createElement("canvas");
   cv.width = SW; cv.height = SW; cv.className = "smallpix"; cv.dataset.scene = scene;

@@ -1925,3 +1925,8 @@ html.moyu .page[data-page="chat"] .lq-gl-canvas { display: none !important; }
 .chead.deskhead .capbtn:active .smallpix, .chead.deskhead .callbtn:active .smallpix { transform: translateY(1px) scale(.95); }
 html.moyu .chead.deskhead .smallpix { display: none; }
 html.moyu .chead.deskhead .capbtn > svg.jelly { display: block; }
+/* 19:53 门是一扇像素木门；办公桌往中间挪一点 */
+.chead.deskhead .doorbtn > svg.ic { display: none; }
+.chead.deskhead .doorbtn { width: 38px; padding: 0; display: grid; place-items: center; }
+html.moyu .chead.deskhead .doorbtn > svg.ic { display: block; }
+.chead.deskhead .hb.deskbtn { margin: 0 -4px 0 14px; }
