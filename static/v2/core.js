@@ -174,7 +174,10 @@ export function openGame(g) {
       // 现在把那一推撤回去（滚回 0），窗只贴顶、只变矮，不再跟着滑
       if (vv.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);
       v.style.bottom = "auto"; v.style.top = "0px"; v.style.height = Math.round(vv.height) + "px";
+      // 20:26 她说键盘底下漏了一截：新 iPhone 键盘是半透明的，窗变矮以后，键盘后面透出首页。窗底下再垫一块同色的底
+      v.style.boxShadow = vv.height < window.innerHeight - 40 ? `0 ${window.innerHeight}px 0 0 ${floor}` : "";
     };
+    const floor = "#f2eee9";   // 跟工作间底栏一个颜色
     vv.addEventListener("resize", fitv); vv.addEventListener("scroll", fitv); fitv();
   }
 }
