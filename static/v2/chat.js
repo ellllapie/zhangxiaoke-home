@@ -1,9 +1,9 @@
 // 聊天页：粉色顶栏「← 章小克 thinking… ≡」（名字在外观里改），带头像和时间的气泡，底下输入框。
 // 10/19：≡ 和侧边栏退场。点输入框上面的模型胶囊，往上浮一张卡：窗口（主窗口叫「我们」）、额度、模型、想多深、渠道、MCP。
 // 标题下面那行小字是额度。旧窗口、整理窗口、Kelivo 档案从卡片上的「旧窗口」进原来那个面板。
-import { el, api, cached, fmtTime, openFloat, viewImg, uploadImage } from "./core.js";
+import { el, api, cached, fmtTime, openFloat, viewImg, uploadImage, openGame } from "./core.js";
 import { applyCard, applyTitle, look, saveLook, DEFAULTS, rgba } from "./look.js";
-import { pickScene, sceneLabel, pixCanvas } from "./pixcard.js";
+import { pickScene, sceneLabel, pixCanvas, officeCanvas } from "./pixcard.js";
 import { md, inline, esc, playFx, hideOpenFx, prettyTool, toolDetail, prettyModel, setStickers, stickerList, stickerKey, userHtml, STK_ONLY, VOICE_ONLY, quotable, splitSay, cleanForTts } from "./text.js";
 import { openThoughts, THOUGHT_WRITES } from "./thoughts.js";
 import { openCall } from "./call.js";
@@ -12,6 +12,24 @@ import { openNotes, lineIcon } from "./home.js";
 const PAGE = "chat";
 let ctxEl, headEl, capBtn, capEl = null, capScrim = null, chatEl = null;
 let log, wrap, input, sendBtn, statusEl, tray, mpick, stkPanel, stkErr = "", busy = false, pending = [], viewing = null, channel = "sub";
+
+// 12-04 她说工作间放在 GAME 里不起眼，要个像桌宠的小螃蟹；后来说放在最上面「章小克」那几个字旁边。
+// 小办公位：整条顶栏的底是一间像素小办公室，一分钟看一次工作间有没有活在跑。点顶栏空的地方进工作间
+let deskT = 0;
+function deskBg(head) {
+  const cv = officeCanvas();
+  head.classList.add("deskhead"); head.prepend(cv);
+  head.addEventListener("click", (e) => { if (e.target === head || e.target === cv) openGame({ name: "工作间", url: "/static/v2/games/workshop.html" }); });
+  const peek = () => {
+    if (!cv.isConnected && deskT) { clearInterval(deskT); deskT = 0; return; }
+    api("/api/workshop").then((d) => {
+      const n = (d.jobs || []).filter((j) => j.status === "running" || j.status === "queued").length;
+      cv.dataset.scene = n ? "office_busy" : "office_idle";
+      cv.title = n ? "小克在工作间干活（点一下进去）" : "小克的工作间（没活，在打盹）";
+    }).catch(() => {});
+  };
+  clearInterval(deskT); setTimeout(peek, 300); deskT = setInterval(peek, 60000);
+}
 
 export async function render(scroll, page) {
   // 聊天页不用通用的滚动层：顶栏、消息、输入框三段
@@ -26,6 +44,7 @@ export async function render(scroll, page) {
     el("button", { class: "hb callbtn", "aria-label": "留言墙", title: "留言墙", on: { click: () => openNotes() } }, lineIcon("msg")),
     capBtn = el("button", { class: "hb capbtn", "aria-label": "窗口和设置", "aria-expanded": "false", on: { click: () => toggleCap() } }, jelly()));
   headEl = head;
+  deskBg(head);
   applyGlow();
   applyCard(head, PAGE, "header");
   log = el("div", { class: "clog" });

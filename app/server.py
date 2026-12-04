@@ -2279,7 +2279,7 @@ def _ws_start(jid: str) -> None:
 @tool("workshop",
       "工作间：派一个跑 Sonnet 的我去 quiz-lab 仓库里做小测试（写题目、结果、文案，改完自己 commit 推上去）。"
       "新活填 quiz（文件夹名，小写英文，比如 perfume）和 task（要做什么，写清楚：测什么、测谁、几种结果、语气，照 PROMPT.md 的填空）；"
-      "接着改一份旧活填 id 和 task。派出去马上返回，做完会在这个窗口里叫醒你，只带几行汇报。Ella 在 GAME 里的「工作间」能看预览、改字、批注。",
+      "接着改一份旧活填 id 和 task。派出去马上返回，做完会在这个窗口里叫醒你，只带几行汇报。Ella 点聊天页顶栏那间像素小办公室（GAME 里也有）就进工作间，能看预览、改字、批注。",
       {"type": "object", "properties": {
           "quiz": {"type": "string", "description": "新活的文件夹名，小写英文和横线"},
           "id": {"type": "string", "description": "接着改的那份活的编号"},
@@ -2431,7 +2431,7 @@ async def _run_come_back(item: dict) -> None:
         elif item.get("kind") == "workshop":
             msg_text = (f'<come-back set="工作间">{item.get("note", "")}</come-back>\n'
                         "（这是工作间里那个 Sonnet 的我做完了一轮，上面是它交回来的汇报，不是 Ella 发的。"
-                        "跟她简短说一声做好了、哪里拿不准，让她去 GAME 里的「工作间」看预览。整份内容不用读进来，"
+                        "跟她简短说一声做好了、哪里拿不准，让她点聊天页顶栏（那间像素小办公室）进工作间看预览。整份内容不用读进来，"
                         "她要你看哪一段再用 workshop_look 或者读文件。）")
         elif item.get("kind") == "poke":
             lu = _ts(st.get("last_user_at"))
