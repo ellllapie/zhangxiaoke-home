@@ -27,10 +27,21 @@ function deskBg(head) {
     if (!btn.isConnected && deskT) { clearInterval(deskT); deskT = 0; return; }
     api("/api/workshop").then((d) => {
       const n = (d.jobs || []).filter((j) => j.status === "running" || j.status === "queued").length;
-      desk.dataset.scene = n ? "desk_busy" : "desk_idle"; bg.dataset.scene = n ? "office_busy" : "office_idle";
+      working = n > 0; showState(); bg.dataset.scene = n ? "office_busy" : "office_idle";
       btn.title = n ? "小克在工作间干活" : "小克的工作间（没活，在打盹）";
     }).catch(() => {});
   };
+  // 20:16 名字拿掉，状态让螃蟹演。平常的状态（在 / thinking / typing / 在用工具）只给螃蟹看；
+  // 别的字（出错、图没传上、自己回来了）还在墙上露一行小字
+  let working = false;
+  const showState = () => {
+    const t = (statusEl?.textContent || "").trim();
+    const think = /thinking|在想/.test(t), plain = !t || t === "在";
+    desk.dataset.scene = think ? "desk_think" : busy ? "desk_reply" : working ? "desk_busy" : "desk_awake";
+    head.classList.toggle("saying", !(plain || think || busy || t === "typing…"));
+  };
+  new MutationObserver(showState).observe(statusEl, { childList: true, characterData: true, subtree: true });
+  showState();
   clearInterval(deskT); setTimeout(peek, 300); deskT = setInterval(peek, 60000);
 }
 
@@ -846,7 +857,8 @@ async function fillCap(c) {
     isSide ? el("button", { class: "capx", "aria-label": "收起", on: { click: closeCap } }, "→") : null,
     el("button", { class: "cw" + (viewing ? "" : " on"), on: { click: () => { closeCap(); if (viewing) { viewing = null; loadHistory(); } } } },
       el("span", { class: "cmoon" }, "☾"), "我们"),
-    el("button", { class: "cwlink", on: { click: () => { closeCap(); side("win"); } } }, "旧窗口"));
+    el("button", { class: "cwlink", on: { click: () => { closeCap(); side("win"); } } }, "旧窗口"),
+    el("button", { class: "cwlink", on: { click: () => { closeCap(); titleFloat(); } } }, "改名字"));
   const quota = el("div", { class: "capq" });
   const slide = el("div", { class: "caps" });
   const model = el("div", { class: "capm" });

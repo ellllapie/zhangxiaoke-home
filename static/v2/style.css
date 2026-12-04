@@ -1930,3 +1930,9 @@ html.moyu .chead.deskhead .capbtn > svg.jelly { display: block; }
 .chead.deskhead .doorbtn { width: 38px; padding: 0; display: grid; place-items: center; }
 html.moyu .chead.deskhead .doorbtn > svg.ic { display: block; }
 .chead.deskhead .hb.deskbtn { margin: 0 -4px 0 14px; }
+/* 20:16 顶栏不放名字和月亮，状态交给螃蟹；只有出错这类话才在墙上露一行小字 */
+.chead.deskhead > .ct { visibility: hidden; }
+.chead.deskhead > .ct .cnrow, .chead.deskhead > .ct .ctx { display: none; }
+.chead.deskhead.saying > .ct { visibility: visible; }
+html.moyu .chead.deskhead > .ct { visibility: visible; }
+html.moyu .chead.deskhead > .ct .cnrow { display: flex; }

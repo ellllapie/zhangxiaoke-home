@@ -198,14 +198,30 @@ function desk(c, f, busy) {
   px(c, 0, 13, DW, 1, "#a07a52"); px(c, 0, 14, DW, 1, "#7d5c3c");
   px(c, 2, 15, 1, 3, "#7d5c3c"); px(c, 33, 15, 1, 3, "#7d5c3c");
   px(c, 20, 6, 10, 6, "#4a4f5c");
-  px(c, 21, 7, 8, 4, busy ? "#1f3b3a" : "#2a2d36");
-  if (busy) for (let i = 0; i < 3; i++) { const w = 2 + ((f + i * 2) % 5); px(c, 22, 7 + i + (i ? 0 : 0), Math.min(w, 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0"); }
+  px(c, 21, 7, 8, 4, busy === "reply" ? "#3b1f2e" : busy === "think" ? "#2a2d36" : busy ? "#1f3b3a" : "#2a2d36");
+  if (busy === "reply") {   // 20:16 她说正在回她的时候，屏幕上要粉色爱心
+    const o = f % 8;
+    for (const [hx, hy] of [[22 - (o >> 1) + 8, 7], [22 - (o >> 1) + 3, 8]]) {
+      if (hx < 21 || hx > 26) continue;
+      px(c, hx, hy, 1, 1, "#ff7aa0"); px(c, hx + 2, hy, 1, 1, "#ff7aa0"); px(c, hx, hy + 1, 3, 1, "#ff7aa0"); px(c, hx + 1, hy + 2, 1, 1, "#ff7aa0");
+    }
+  } else if (busy === "think") { px(c, 22, 9, 6, 1, "#3a3f4c"); }
+  else if (busy) for (let i = 0; i < 3; i++) { const w = 2 + ((f + i * 2) % 5); px(c, 22, 7 + i + (i ? 0 : 0), Math.min(w, 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0"); }
   px(c, 19, 12, 12, 1, "#8b909c");
   px(c, 32, 10, 2, 3, "#f3eccd"); px(c, 34, 11, 1, 1, "#f3eccd");
   if (busy && f % 4 < 2) px(c, 32, 8 - (f % 2), 1, 1, "#d8d2c2");
 }
 const DESK = {
   desk_busy: { draw(c, f) { desk(c, f, true); crab(c, 6, 9, f, { sit: true, up: f % 2 === 0 }); } },
+  // 20:16 顶栏不放名字了，状态交给螃蟹演：在＝坐着眨眼；thinking＝头顶思考泡泡；回她＝敲键盘、屏幕冒粉色爱心
+  desk_awake: { draw(c, f) { desk(c, f, false); crab(c, 6, 9, f, { sit: true, eyes: f % 24 !== 0 }); } },
+  desk_think: { draw(c, f) {
+    desk(c, f, "think"); crab(c, 6, 9, f, { sit: true });
+    px(c, 13, 6, 1, 1, "#e6e8f0"); px(c, 14, 4, 2, 1, "#e6e8f0");
+    px(c, 15, 0, 8, 4, "#fff"); px(c, 14, 1, 1, 2, "#fff"); px(c, 23, 1, 1, 2, "#fff");
+    for (let i = 0; i < 3; i++) px(c, 16 + i * 2, 2, 1, 1, (f >> 1) % 3 === i ? "#e0567a" : "#c9c3d6");
+  } },
+  desk_reply: { draw(c, f) { desk(c, f, "reply"); crab(c, 6, 9, f, { sit: true, up: f % 2 === 0 }); } },
   desk_idle: { draw(c, f) {
     desk(c, f, false); crab(c, 6, 10, f, { sit: true, eyes: false });
     const t = f % 18; if (t < 12) { px(c, 15 + (t >> 2), 6 - (t >> 2), 2, 1, "#9aa0b4"); px(c, 16 + (t >> 2), 5 - (t >> 2), 1, 1, "#9aa0b4"); }
