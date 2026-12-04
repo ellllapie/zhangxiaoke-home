@@ -190,7 +190,61 @@ function tick() {
   for (const cv of live) { if (!cv.isConnected) { live.delete(cv); continue; } draw(cv, frame); }
   timer = live.size ? setTimeout(tick, 170) : 0;
 }
-function draw(cv, f) { const c = cv.getContext("2d"); c.clearRect(0, 0, W, H); (SCENES[cv.dataset.scene] || SCENES.door).draw(c, f); }
+function draw(cv, f) { const c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height); (DESK[cv.dataset.scene] || SCENES[cv.dataset.scene] || SCENES.door).draw(c, f); }
+
+// 12-04 聊天页顶栏的小办公位（她说要个像桌宠的小螃蟹）：36×18。工作间有活在跑就敲键盘、屏幕亮；没活就趴着打盹
+const DW = 36, DH = 18;
+function desk(c, f, busy) {
+  px(c, 0, 13, DW, 1, "#a07a52"); px(c, 0, 14, DW, 1, "#7d5c3c");
+  px(c, 2, 15, 1, 3, "#7d5c3c"); px(c, 33, 15, 1, 3, "#7d5c3c");
+  px(c, 20, 6, 10, 6, "#4a4f5c");
+  px(c, 21, 7, 8, 4, busy ? "#1f3b3a" : "#2a2d36");
+  if (busy) for (let i = 0; i < 3; i++) { const w = 2 + ((f + i * 2) % 5); px(c, 22, 7 + i + (i ? 0 : 0), Math.min(w, 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0"); }
+  px(c, 19, 12, 12, 1, "#8b909c");
+  px(c, 32, 10, 2, 3, "#f3eccd"); px(c, 34, 11, 1, 1, "#f3eccd");
+  if (busy && f % 4 < 2) px(c, 32, 8 - (f % 2), 1, 1, "#d8d2c2");
+}
+const DESK = {
+  desk_busy: { draw(c, f) { desk(c, f, true); crab(c, 6, 9, f, { sit: true, up: f % 2 === 0 }); } },
+  desk_idle: { draw(c, f) {
+    desk(c, f, false); crab(c, 6, 10, f, { sit: true, eyes: false });
+    const t = f % 18; if (t < 12) { px(c, 15 + (t >> 2), 6 - (t >> 2), 2, 1, "#9aa0b4"); px(c, 16 + (t >> 2), 5 - (t >> 2), 1, 1, "#9aa0b4"); }
+  } },
+};
+// 12-04 后来她说整条顶栏换成这个：120×28 一间小办公室，桌子放在左边（中间留给名字，右边留给按钮）
+function office(c, f, busy) {
+  sky(c, "#f6d9e6", "#ead0e0");
+  px(c, 0, 22, W, 6, "#c9a98a"); px(c, 0, 22, W, 1, "#b38f70");
+  px(c, 70, 4, 16, 11, "#fff7fb"); px(c, 71, 5, 14, 9, busy ? "#ffe1b8" : "#b9d6ea"); px(c, 77, 5, 1, 9, "#fff7fb"); px(c, 71, 9, 14, 1, "#fff7fb");
+  if (!busy) { px(c, 80, 6, 3, 3, "#f3eccd"); px(c, 81, 6, 2, 2, "#b9d6ea"); } else px(c, 79, 6, 4, 4, "#ffd27a");
+  books(c, 100, 15); px(c, 98, 20, 16, 1, "#8a6a48");
+  plant(c, 112, 15);
+  const dx = 14, dy = 22;
+  px(c, dx, dy - 4, 30, 1, "#a07a52"); px(c, dx, dy - 3, 30, 1, "#7d5c3c"); px(c, dx + 1, dy - 2, 1, 2, "#7d5c3c"); px(c, dx + 28, dy - 2, 1, 2, "#7d5c3c");
+  px(c, dx + 16, dy - 12, 10, 7, "#4a4f5c"); px(c, dx + 17, dy - 11, 8, 5, busy ? "#1f3b3a" : "#2a2d36");
+  if (busy) for (let i = 0; i < 3; i++) px(c, dx + 18, dy - 10 + i * 1.5, Math.min(2 + ((f + i * 2) % 5), 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0");
+  px(c, dx + 15, dy - 5, 12, 1, "#8b909c");
+  px(c, dx + 27, dy - 7, 2, 3, "#fff7fb"); if (busy && f % 4 < 2) px(c, dx + 27, dy - 9 - (f % 2), 1, 1, "#ffffff");
+  if (busy) crab(c, dx + 3, dy - 9, f, { sit: true, up: f % 2 === 0 });
+  else { crab(c, dx + 3, dy - 8, f, { sit: true, eyes: false }); const t = f % 18; if (t < 12) px(c, dx + 12 + (t >> 2), dy - 12 - (t >> 2), 2, 1, "#9a86a8"); }
+  px(c, 0, 26, W, 2, "#ead0e0");
+}
+DESK.office_busy = { draw(c, f) { office(c, f, true); } };
+DESK.office_idle = { draw(c, f) { office(c, f, false); } };
+export function officeCanvas() {
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H; cv.className = "officepix"; cv.dataset.scene = "office_idle";
+  draw(cv, 0);
+  if (io) io.observe(cv);
+  return cv;
+}
+export function deskCanvas(busy) {
+  const cv = document.createElement("canvas");
+  cv.width = DW; cv.height = DH; cv.className = "deskpix"; cv.dataset.scene = busy ? "desk_busy" : "desk_idle";
+  draw(cv, 0);
+  if (io) io.observe(cv);
+  return cv;
+}
 const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => {
   for (const e of es) { if (e.isIntersecting && !calm()) live.add(e.target); else live.delete(e.target); }
   if (live.size && !timer) timer = setTimeout(tick, 170);
