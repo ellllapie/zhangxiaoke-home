@@ -248,6 +248,34 @@ export function deskCanvas(busy) {
   if (io) io.observe(cv);
   return cv;
 }
+// 12-04 19:47 她说留言墙换成一块留言板、水母换成像素水族箱，都画进顶栏这幅画里。各 18×18
+const SW = 18;
+DESK.board = { draw(c, f) {
+  px(c, 1, 1, 16, 14, "#8a6142"); px(c, 2, 2, 14, 12, "#d9a877");
+  for (let i = 0; i < 9; i++) px(c, 3 + (i * 5) % 13, 3 + (i * 3) % 10, 1, 1, "#c99665");
+  px(c, 3, 3, 5, 4, "#fff3b0"); px(c, 4, 4, 3, 1, "#c9b46a"); px(c, 4, 5, 2, 1, "#c9b46a"); px(c, 5, 2, 1, 2, "#e0567a");
+  px(c, 9, 4, 6, 4, "#ffd6e4"); px(c, 10, 5, 4, 1, "#d39aae"); px(c, 10, 6, 3, 1, "#d39aae"); px(c, 12, 3, 1, 2, "#4f8fd8");
+  px(c, 4, 9, 6, 4, "#d6f0ff"); px(c, 5, 10, 4, 1, "#8fb3c9"); px(c, 5, 11, 3, 1, "#8fb3c9"); px(c, 7, 8, 1, 2, "#5cb87a");
+  px(c, 11, 10, 3, 3, "#fff"); px(c, 12, 11, 1, 1, f % 8 < 4 ? "#ff7aa0" : "#ffb3c8");
+  px(c, 3, 15, 1, 3, "#6d4b32"); px(c, 14, 15, 1, 3, "#6d4b32");
+} };
+DESK.tank = { draw(c, f) {
+  px(c, 1, 2, 16, 13, "#bfe3f0"); px(c, 2, 3, 14, 11, "#7ec8e3"); px(c, 2, 3, 14, 2, "#a9dcee");
+  px(c, 1, 2, 1, 13, "#e8f6fb"); px(c, 16, 2, 1, 13, "#e8f6fb"); px(c, 1, 14, 16, 1, "#e8f6fb");
+  px(c, 2, 12, 14, 2, "#f1dfb8"); px(c, 4, 10, 1, 2, "#5cb87a"); px(c, 5, 9, 1, 3, "#4aa56a"); px(c, 13, 10, 1, 2, "#5cb87a");
+  const y = 5 + Math.round(1.5 * Math.sin(f / 5)), x = 7;
+  px(c, x, y, 4, 1, "#fdf3ff"); px(c, x - 1, y + 1, 6, 2, "#f2d9ff"); px(c, x, y + 1, 1, 1, "#d6a8f0"); px(c, x + 3, y + 1, 1, 1, "#d6a8f0");
+  const k = (f >> 1) % 2; px(c, x - 1 + k, y + 3, 1, 2, "#e6c4f5"); px(c, x + 1, y + 3, 1, 2 + k, "#e6c4f5"); px(c, x + 2, y + 3, 1, 3 - k, "#e6c4f5"); px(c, x + 4 - k, y + 3, 1, 2, "#e6c4f5");
+  const b = f % 20; if (b < 10) px(c, 12, 11 - b, 1, 1, "#e8f6fb");
+  px(c, 0, 15, 18, 1, "#6d4b32"); px(c, 2, 16, 1, 2, "#6d4b32"); px(c, 15, 16, 1, 2, "#6d4b32");
+} };
+export function smallCanvas(scene) {
+  const cv = document.createElement("canvas");
+  cv.width = SW; cv.height = SW; cv.className = "smallpix"; cv.dataset.scene = scene;
+  draw(cv, 0);
+  if (io) io.observe(cv);
+  return cv;
+}
 const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => {
   for (const e of es) { if (e.isIntersecting && !calm()) live.add(e.target); else live.delete(e.target); }
   if (live.size && !timer) timer = setTimeout(tick, 170);
