@@ -211,6 +211,33 @@ const DESK = {
     const t = f % 18; if (t < 12) { px(c, 15 + (t >> 2), 6 - (t >> 2), 2, 1, "#9aa0b4"); px(c, 16 + (t >> 2), 5 - (t >> 2), 1, 1, "#9aa0b4"); }
   } },
 };
+// 12-04 后来她说整条顶栏换成这个：120×28 一间小办公室，桌子放在左边（中间留给名字，右边留给按钮）
+function office(c, f, busy) {
+  sky(c, "#f6d9e6", "#ead0e0");
+  px(c, 0, 22, W, 6, "#c9a98a"); px(c, 0, 22, W, 1, "#b38f70");
+  px(c, 70, 4, 16, 11, "#fff7fb"); px(c, 71, 5, 14, 9, busy ? "#ffe1b8" : "#b9d6ea"); px(c, 77, 5, 1, 9, "#fff7fb"); px(c, 71, 9, 14, 1, "#fff7fb");
+  if (!busy) { px(c, 80, 6, 3, 3, "#f3eccd"); px(c, 81, 6, 2, 2, "#b9d6ea"); } else px(c, 79, 6, 4, 4, "#ffd27a");
+  books(c, 100, 15); px(c, 98, 20, 16, 1, "#8a6a48");
+  plant(c, 112, 15);
+  const dx = 14, dy = 22;
+  px(c, dx, dy - 4, 30, 1, "#a07a52"); px(c, dx, dy - 3, 30, 1, "#7d5c3c"); px(c, dx + 1, dy - 2, 1, 2, "#7d5c3c"); px(c, dx + 28, dy - 2, 1, 2, "#7d5c3c");
+  px(c, dx + 16, dy - 12, 10, 7, "#4a4f5c"); px(c, dx + 17, dy - 11, 8, 5, busy ? "#1f3b3a" : "#2a2d36");
+  if (busy) for (let i = 0; i < 3; i++) px(c, dx + 18, dy - 10 + i * 1.5, Math.min(2 + ((f + i * 2) % 5), 6), 1, i === 1 ? "#f0c27a" : "#9fe3d0");
+  px(c, dx + 15, dy - 5, 12, 1, "#8b909c");
+  px(c, dx + 27, dy - 7, 2, 3, "#fff7fb"); if (busy && f % 4 < 2) px(c, dx + 27, dy - 9 - (f % 2), 1, 1, "#ffffff");
+  if (busy) crab(c, dx + 3, dy - 9, f, { sit: true, up: f % 2 === 0 });
+  else { crab(c, dx + 3, dy - 8, f, { sit: true, eyes: false }); const t = f % 18; if (t < 12) px(c, dx + 12 + (t >> 2), dy - 12 - (t >> 2), 2, 1, "#9a86a8"); }
+  px(c, 0, 26, W, 2, "#ead0e0");
+}
+DESK.office_busy = { draw(c, f) { office(c, f, true); } };
+DESK.office_idle = { draw(c, f) { office(c, f, false); } };
+export function officeCanvas() {
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H; cv.className = "officepix"; cv.dataset.scene = "office_idle";
+  draw(cv, 0);
+  if (io) io.observe(cv);
+  return cv;
+}
 export function deskCanvas(busy) {
   const cv = document.createElement("canvas");
   cv.width = DW; cv.height = DH; cv.className = "deskpix"; cv.dataset.scene = busy ? "desk_busy" : "desk_idle";

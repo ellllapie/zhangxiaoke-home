@@ -3,7 +3,7 @@
 // 标题下面那行小字是额度。旧窗口、整理窗口、Kelivo 档案从卡片上的「旧窗口」进原来那个面板。
 import { el, api, cached, fmtTime, openFloat, viewImg, uploadImage, openGame } from "./core.js";
 import { applyCard, applyTitle, look, saveLook, DEFAULTS, rgba } from "./look.js";
-import { pickScene, sceneLabel, pixCanvas, deskCanvas } from "./pixcard.js";
+import { pickScene, sceneLabel, pixCanvas, officeCanvas } from "./pixcard.js";
 import { md, inline, esc, playFx, hideOpenFx, prettyTool, toolDetail, prettyModel, setStickers, stickerList, stickerKey, userHtml, STK_ONLY, VOICE_ONLY, quotable, splitSay, cleanForTts } from "./text.js";
 import { openThoughts, THOUGHT_WRITES } from "./thoughts.js";
 import { openCall } from "./call.js";
@@ -14,20 +14,21 @@ let ctxEl, headEl, capBtn, capEl = null, capScrim = null, chatEl = null;
 let log, wrap, input, sendBtn, statusEl, tray, mpick, stkPanel, stkErr = "", busy = false, pending = [], viewing = null, channel = "sub";
 
 // 12-04 她说工作间放在 GAME 里不起眼，要个像桌宠的小螃蟹；后来说放在最上面「章小克」那几个字旁边。
-// 小办公位：一分钟看一次工作间有没有活在跑
+// 小办公位：整条顶栏的底是一间像素小办公室，一分钟看一次工作间有没有活在跑。点顶栏空的地方进工作间
 let deskT = 0;
-function deskBtn() {
-  const b = el("button", { class: "hb deskbtn", "aria-label": "小克的工作间", title: "小克的工作间", on: { click: () => openGame({ name: "工作间", url: "/static/v2/games/workshop.html" }) } }, deskCanvas(false));
+function deskBg(head) {
+  const cv = officeCanvas();
+  head.classList.add("deskhead"); head.prepend(cv);
+  head.addEventListener("click", (e) => { if (e.target === head || e.target === cv) openGame({ name: "工作间", url: "/static/v2/games/workshop.html" }); });
   const peek = () => {
-    if (!b.isConnected && deskT) { clearInterval(deskT); deskT = 0; return; }
+    if (!cv.isConnected && deskT) { clearInterval(deskT); deskT = 0; return; }
     api("/api/workshop").then((d) => {
       const n = (d.jobs || []).filter((j) => j.status === "running" || j.status === "queued").length;
-      const cv = b.firstChild; cv.dataset.scene = n ? "desk_busy" : "desk_idle";
-      b.title = n ? "小克在工作间干活" : "小克的工作间（没活，在打盹）";
+      cv.dataset.scene = n ? "office_busy" : "office_idle";
+      cv.title = n ? "小克在工作间干活（点一下进去）" : "小克的工作间（没活，在打盹）";
     }).catch(() => {});
   };
   clearInterval(deskT); setTimeout(peek, 300); deskT = setInterval(peek, 60000);
-  return b;
 }
 
 export async function render(scroll, page) {
@@ -35,7 +36,7 @@ export async function render(scroll, page) {
   scroll.remove();
   const head = el("header", { class: "chead" },
     el("button", { class: "hb", "aria-label": "回首页", on: { click: () => (location.hash = "#/home") } }, "←"),
-    el("div", { class: "ct" }, el("div", { class: "cnrow" }, deskBtn(), el("span", { class: "cmoon", title: "主窗口「我们」", "aria-hidden": "true" }, "☾"),
+    el("div", { class: "ct" }, el("div", { class: "cnrow" }, el("span", { class: "cmoon", title: "主窗口「我们」", "aria-hidden": "true" }, "☾"),
       applyTitle(el("div", { class: "cn", title: "点一下改名字", on: { click: titleFloat } }))),
       el("div", { class: "cs" }, statusEl = el("span", {}, "在"), ctxEl = el("span", { class: "ctx" }))),
     // 10/19 拿掉了 ≡；右上角换成一只细线小水母，点开那张卡片：窗口、额度、模型、MCP
@@ -43,6 +44,7 @@ export async function render(scroll, page) {
     el("button", { class: "hb callbtn", "aria-label": "留言墙", title: "留言墙", on: { click: () => openNotes() } }, lineIcon("msg")),
     capBtn = el("button", { class: "hb capbtn", "aria-label": "窗口和设置", "aria-expanded": "false", on: { click: () => toggleCap() } }, jelly()));
   headEl = head;
+  deskBg(head);
   applyGlow();
   applyCard(head, PAGE, "header");
   log = el("div", { class: "clog" });
