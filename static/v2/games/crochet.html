@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>钩织台</title>
+<style>
+  :root { --bg: #f6f1ea; --ink: #3a2a3a; --soft: #8a7f92; --line: rgba(58,42,58,.14); --plum: #5c0a4f; --pink: #f6c6e0; --card: #fffdf9; --yarn: #e9a6b9; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
+  .app { max-width: 900px; margin: 0 auto; padding: 14px 14px 60px; }
+  h1 { font-size: 18px; margin: 4px 0 14px; display: flex; align-items: center; gap: 8px; }
+  h1 .back { font-size: 13px; font-weight: 400; color: var(--plum); cursor: pointer; }
+  h1 .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  button { font: inherit; font-size: 13px; border-radius: 999px; padding: 7px 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  button.main { background: var(--plum); color: #fff; border-color: var(--plum); }
+  button.ghost { background: none; border-color: transparent; color: var(--soft); }
+  .small { font-size: 12px; color: var(--soft); }
+  .err { color: #8a2a2a; font-size: 13px; margin: 8px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .proj { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; }
+  .proj .cv { aspect-ratio: 1; background: #efe6dd center/cover no-repeat; display: grid; place-items: center; font-size: 34px; }
+  .proj .t { padding: 8px 10px 10px; }
+  .proj .t b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj.add .cv { background: none; border-bottom: 1px dashed var(--line); color: var(--soft); font-size: 30px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .pic { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #efe6dd center/cover no-repeat; cursor: zoom-in; border: 1px solid var(--line); }
+  .pic .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  textarea { width: 100%; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; color: var(--ink); resize: vertical; min-height: 140px; line-height: 1.7; }
+  .counter { display: flex; align-items: center; gap: 14px; justify-content: center; }
+  .counter .n { font-size: 34px; font-weight: 700; min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; color: var(--plum); }
+  .counter button { width: 52px; height: 52px; padding: 0; font-size: 26px; border-radius: 50%; }
+  .counter button.plus { background: var(--plum); color: #fff; border-color: var(--plum); }
+  /* 看图：整屏，两指放大、拖着看、双击放大/还原 */
+  .viewer { position: fixed; inset: 0; background: #1b1418; z-index: 50; display: none; touch-action: none; overflow: hidden; }
+  .viewer.on { display: block; }
+  .viewer img { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; max-width: none; }
+  .vtop, .vbot { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; z-index: 2; color: #fff; pointer-events: none; }
+  .vtop { top: 0; padding-top: calc(10px + env(safe-area-inset-top)); background: linear-gradient(rgba(0,0,0,.5), transparent); }
+  .vbot { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); justify-content: space-between; background: linear-gradient(transparent, rgba(0,0,0,.5)); }
+  .vtop > *, .vbot > * { pointer-events: auto; }
+  .viewer button { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.25); }
+  .vtop .cap { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+  .vcount { display: flex; align-items: center; gap: 8px; }
+  .vcount .n { font-size: 22px; font-weight: 700; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+  .vcount button { width: 44px; height: 44px; padding: 0; font-size: 22px; border-radius: 50%; }
+  .vcount button.plus { background: var(--yarn); color: #3a1b28; border-color: var(--yarn); }
+  .viewer.lockui .vtop, .viewer.lockui .vbot { opacity: 0; transition: opacity .2s; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="viewer" id="viewer">
+  <img id="vimg" alt="">
+  <div class="vtop">
+    <button id="vclose">✕</button>
+    <span class="cap" id="vcap"></span>
+    <button id="vfit">适应</button>
+  </div>
+  <div class="vbot">
+    <button id="vprev">‹</button>
+    <div class="vcount"><button id="vminus">−</button><span class="n" id="vn">0</span><button class="plus" id="vplus">＋</button></div>
+    <button id="vnext">›</button>
+  </div>
+</div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<script src="crochet.js"></script>
+</body>
+</html>
