@@ -2282,7 +2282,7 @@ def _ws_start(jid: str) -> None:
 @tool("workshop",
       "工作间：派一个跑 Sonnet 的我去 quiz-lab 仓库里做小测试（写题目、结果、文案，改完自己 commit 推上去）。"
       "新活填 quiz（文件夹名，小写英文，比如 perfume）和 task（要做什么，写清楚：测什么、测谁、几种结果、语气，照 PROMPT.md 的填空）；"
-      "接着改一份旧活填 id 和 task。派出去马上返回，做完会在这个窗口里叫醒你，只带几行汇报。Ella 点聊天页顶栏那间像素小办公室（GAME 里也有）就进工作间，能看预览、改字、批注。",
+      "接着改一份旧活填 id 和 task。派出去马上返回，做完会在这个窗口里叫醒你，只带几行汇报。Ella 点聊天页顶栏那张小桌子就进工作间，能看预览、改字、批注。",
       {"type": "object", "properties": {
           "quiz": {"type": "string", "description": "新活的文件夹名，小写英文和横线"},
           "id": {"type": "string", "description": "接着改的那份活的编号"},
@@ -4033,7 +4033,6 @@ BUILTIN_GAMES = [
     {"name": "美人鱼寻珠", "icon": "🧜‍♀️", "url": "/static/v2/games/pearl-dive.html"},
     {"name": "精灵仙女", "icon": "🧚", "url": "/static/v2/games/fairy-glade.html"},
     {"name": "坠星", "icon": "🌠", "url": "/static/v2/games/starfall.html"},
-    {"name": "工作间", "icon": "🧪", "url": "/static/v2/games/workshop.html"},   # 12-04 小测试的工作间：预览、改字、批注
     {"name": "钩织台", "icon": "🧶", "url": "/static/v2/games/crochet.html"},    # 12-05 按作品存图解，放大着看，数圈
 ]
 
