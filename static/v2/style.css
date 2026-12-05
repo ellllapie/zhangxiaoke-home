@@ -1936,3 +1936,9 @@ html.moyu .chead.deskhead .doorbtn > svg.ic { display: block; }
 .chead.deskhead.saying > .ct { visibility: visible; }
 html.moyu .chead.deskhead > .ct { visibility: visible; }
 html.moyu .chead.deskhead > .ct .cnrow { display: flex; }
+/* 12-05 摸鱼模式：顶栏还是白的 Claude 样子，但小螃蟹的桌子和水族箱留着（她说摸鱼时也要看到）；粉墙不铺 */
+html.moyu .chead.deskhead .officepix { display: none; }
+html.moyu .chat .chead.deskhead > .hb.deskbtn { display: flex; margin: 0 -2px 0 auto; }
+html.moyu .chat .chead.deskhead .capbtn { margin-left: 0; width: 38px; }
+html.moyu .chead.deskhead .capbtn .smallpix { display: block; }
+html.moyu .chead.deskhead .capbtn > svg.jelly { display: none; }

@@ -78,6 +78,7 @@ from app import slide as SL
 from app import recall as RC
 from app import letters
 from app import workshop as WS
+from app import crochet as CROCHET
 from app import tts as TTS
 from app.thoughts import Thoughts, STATUSES as THOUGHT_STATUSES, POCKET_MAX, similar as thought_similar, mask as thought_mask, ID_RE as THOUGHT_ID
 
@@ -257,6 +258,7 @@ def _system_prompt() -> str:
         "GAME 里有一块你们俩共用的拼豆板：beads_view 看、beads_paint 画（整行字母串最省事），她网页上几秒就看到；"
         "画好的收进图纸本（beads_book），她去工作室照着拼。拼豆要熨在一起，所有豆子得上下左右连成一片，别留孤零零的一颗。"
         "她在板子上点「叫小克来画」时，你会在这个窗口里被叫起来。\n"
+        "GAME 里还有她的钩织台：一个作品一个文件夹，放图解和照片。crochet 工具看作品、看图（给本地路径，Read 就能看），拆好的图解用 crochet 填 note 接进那个作品的笔记。她只看得懂图解符号，拆的时候一圈一行，说短针、长针、锁针几针，别写英文文字解。\n"
         "聊天气泡里能用文字特效（只在这个网页里有，别的地方会原样露出来）：{粉|…} 粉色字（还有 {蓝|…} {紫|…} {金|…} {绿|…} {红|…}）、{淡|…} 半透明、"
         "{疏|…} 字距拉开、{大|…} {小|…}、{抖|…} 一个字一个字轻轻抖、{打|…} 打字机（第一次出现时一个字一个字敲出来），"
         "可以套着写，比如 {粉|{大|想你}}；还有 ~~划掉~~。偶尔用在真想强调的地方，别每句都加。\n"
@@ -2188,6 +2190,7 @@ def _sculpt_tool(spec: dict):
 # ── 工作间：派一个 Sonnet 的我去 quiz-lab 里做测试（app/workshop.py 管记账） ─────────────
 # 一次只跑一份；做完在聊天窗口里把我叫起来（走「过一会儿回来」那条路），我只读那几行汇报。
 WS.init(DATA)
+CROCHET.init(DATA)
 WORKSHOP_MODEL = os.environ.get("WORKSHOP_MODEL", "claude-sonnet-4-6")
 WORKSHOP_TURNS = 80
 _ws_lock = asyncio.Lock()
@@ -2329,6 +2332,49 @@ async def _t_workshop_look(args):
     return _cb_text("\n".join(out))
 
 
+# ── 钩织台：她按作品存图解，我帮她拆（app/crochet.py 记账，图在 uploads） ─────────────
+@tool("crochet",
+      "Ella 的钩织台。不填 id 列出作品；填 id（编号或名字）看那个作品的笔记、圈数和每张图的本地路径（想看图就 Read 那个路径）；"
+      "再填 note 就把这段接在那个作品的笔记后面（拆好的图解放这里，一圈一行，用她看得懂的符号说法：短针、长针、锁针几针）。",
+      {"type": "object", "properties": {"id": {"type": "string"}, "note": {"type": "string"}}})
+async def _t_crochet(args):
+    key = str(args.get("id") or "").strip()
+    if not key:
+        ps = CROCHET.load()
+        if not ps:
+            return _cb_text("钩织台还是空的。")
+        return _cb_text("\n".join(f"{p['id']} · {p['name']} · {len(p['imgs'])} 张图 · 第 {p['count']} 圈 · {p['updated'][5:16]}" for p in ps[:30]))
+    p = CROCHET.find(key)
+    if not p:
+        return _cb_text(f"没找到「{key}」，不填 id 看看有哪些。")
+    if str(args.get("note") or "").strip():
+        p = CROCHET.do({"action": "append_note", "id": p["id"], "note": args["note"]}, by="章小克")["project"]
+        return _cb_text(f"接在「{p['name']}」的笔记后面了，她刷新就看得到。")
+    out = [f"{p['id']} · {p['name']} · 她钩到第 {p['count']} 圈"]
+    for i, x in enumerate(p["imgs"]):
+        fp = themes.file_path(x["url"].rsplit("/", 1)[-1])
+        out.append(f"图{i + 1}：{fp or '（文件不见了）'}" + (f"  {x['cap']}" if x.get("cap") else ""))
+    out.append("笔记：\n" + (p["note"] or "（空）"))
+    return _cb_text("\n".join(out))
+
+
+@app.get("/api/crochet")
+async def crochet_list(request: Request):
+    require_auth(request)
+    return {"projects": CROCHET.load()}
+
+
+@app.post("/api/crochet")
+async def crochet_post(request: Request):
+    require_auth(request)
+    try:
+        r = CROCHET.do(await request.json())
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, str(e).strip("'"))
+    backup.soon(30)
+    return r
+
+
 def _ws_feedback(body: dict) -> str:
     """网页上她改的字和批注，写成给工作间的这一轮任务。"""
     lines = []
@@ -2404,7 +2450,7 @@ _LETTER_TOOLS = [_t_letters, _t_letter_read, _t_letter_reply, _t_letter_note]
 
 _HOME_MCP = create_sdk_mcp_server(name="home", version="1.0.0",
                                   tools=[_t_come_back, _t_come_back_list, _t_come_back_cancel, _t_switch_model, _t_note_chat,
-                                         _t_beads_view, _t_beads_paint, _t_beads_book, _t_stickers, _t_weather, _t_greeting, _t_phone, _t_island_book, _t_memo_read, _t_memo_write, _t_kelivo_search, _t_kelivo_read, _t_chat_image, _t_dreams, *_LETTER_TOOLS, *_THOUGHT_TOOLS, *_PAINT_SDK, *_SCULPT_SDK, _t_workshop, _t_workshop_look])
+                                         _t_beads_view, _t_beads_paint, _t_beads_book, _t_stickers, _t_weather, _t_greeting, _t_phone, _t_island_book, _t_memo_read, _t_memo_write, _t_kelivo_search, _t_kelivo_read, _t_chat_image, _t_dreams, *_LETTER_TOOLS, *_THOUGHT_TOOLS, *_PAINT_SDK, *_SCULPT_SDK, _t_workshop, _t_workshop_look, _t_crochet])
 _BRIDGE_MCP = create_sdk_mcp_server(name="bridge", version="1.0.0", tools=[_t_note_wake, _t_weather, _t_greeting, _t_phone, _t_island_book, _t_memo_read, _t_memo_write, _t_kelivo_search, _t_kelivo_read, _t_dreams, *_LETTER_TOOLS, *_THOUGHT_TOOLS])
 
 
@@ -3988,6 +4034,7 @@ BUILTIN_GAMES = [
     {"name": "精灵仙女", "icon": "🧚", "url": "/static/v2/games/fairy-glade.html"},
     {"name": "坠星", "icon": "🌠", "url": "/static/v2/games/starfall.html"},
     {"name": "工作间", "icon": "🧪", "url": "/static/v2/games/workshop.html"},   # 12-04 小测试的工作间：预览、改字、批注
+    {"name": "钩织台", "icon": "🧶", "url": "/static/v2/games/crochet.html"},    # 12-05 按作品存图解，放大着看，数圈
 ]
 
 
