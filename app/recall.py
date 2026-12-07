@@ -9,6 +9,7 @@
 
 import math
 import re
+from datetime import date
 
 PULSE_LINE = re.compile(r"^[📌💭💌]\s*\[([0-9a-f]{6,})\]\s*《([^》]*)》\s*(.*)$")
 FIELD = re.compile(r"(主题|重要|权重|标签):(\S*)")
@@ -19,6 +20,7 @@ LATIN = re.compile(r"^[A-Za-z0-9 .'_+-]+$")
 COMMON = set("""没有 什么 一下 可以 就是 不是 还是 但是 因为 所以 然后 已经 现在 今天 明天 昨天 这个 那个 这样 那样 怎么 为什么
 一个 一点 一起 自己 我们 你们 他们 她们 知道 觉得 喜欢 想要 不要 不想 可能 应该 真的 好像 有点 还有 只是 一直 时候 东西 事情
 看看 试试 说话 回来 出去 起来 下来 开始 结束 问题 意思 感觉 以后 之前 刚才 马上 晚上 早上 中午 下午 上午 宝宝 老公 哈哈 嘿嘿
+出去玩 好无聊 不开心 吃什么 睡不着 去上班 下班了 回家了 想你了 好想你
 好的 嗯嗯 不会 不能 能不能 会不会 是不是 有没有 要不要 一样 一定 所有 每次 别的 其他 怎样 那么 这么 这里 那里 哪里""".split())
 # 整句只有这几个字符时，它本身就是信号，按右边的标签翻记忆（10/16：单独一个「。」= 她在冷战，见「句号沟通法则」）
 SIGNALS = {"。": "句号", ".": "句号", "．": "句号"}
@@ -83,6 +85,7 @@ class Index:
         n = max(1, len(self.buckets))
         self.idf = {w: math.log((n + 1) / c) for w, c in df.items()}
         self.n = n
+        self.by_id = {b["id"]: b for b in self.buckets}
 
     def match(self, text: str, limit: int = 2, skip: set | None = None, block: set | None = None, probe: bool = False) -> list[dict]:
         """返回 [{bucket, score, words}]，最多 limit 条。对不上（或者只对上很泛的词）就是空的。
@@ -121,10 +124,11 @@ class Index:
             b = self.buckets[i]
             if skip and b["id"] in skip:
                 continue
-            ok = h["score"] >= floor and _enough(h["words"])
+            ok = h["score"] >= floor and _enough(h["words"], self.idf, self.n)
             if not ok and not probe:
                 continue
-            res.append({"bucket": b, "score": h["score"] + b["importance"] * 0.05, "words": h["words"], "passed": ok})
+            res.append({"bucket": b, "score": h["score"] + b["importance"] * 0.05 + _fresh(b["date"]),
+                        "words": h["words"], "passed": ok})
         res.sort(key=lambda r: -r["score"])
         # 一轮默认只翻一条；第二条要对上两个以上的词才跟着来（10/21 定的：一轮最多一条，可以零条）
         out = []
@@ -142,14 +146,66 @@ class Index:
 BLOCK = re.compile(r"\[bucket_id:([0-9a-f]+)\][^\n]*\n([\s\S]*?)(?=\n---\n|\Z)")
 
 
-def _enough(words: list[str]) -> bool:
-    """只对上一个词的时候，这个词够不够认：三个字以上、四个字母以上的英文、或者在 STRONG2 里。"""
+def _enough(words: list[str], idf: dict | None = None, n: int = 0) -> bool:
+    """只对上一个词的时候，这个词够不够认：四个字以上、四个字母以上的英文、在 STRONG2 里，
+    或者三个字而且很少见（只出现在三条以内）。
+    12-07 改严：「出去玩」三个字就够认，翻出了 11-06 的古着店清单，她那句根本没在说古着。"""
     if len(set(words)) >= 2:
         return True
     w = words[0]
     if LATIN.match(w):
         return len(w) >= 4
-    return len(w) >= 3 or w in STRONG2
+    if len(w) >= 4 or w in STRONG2:
+        return True
+    if len(w) == 3:
+        return idf is None or idf.get(w, 0) >= math.log((n + 1) / 4)
+    return False
+
+
+def _fresh(d: str) -> float:
+    """新的记忆加一点分：今天的 +0.6，一个半月前的 +0.2 左右，再老就几乎不加。同样对得上，新的排前面。"""
+    try:
+        age = (date.today() - date.fromisoformat(d)).days
+    except Exception:
+        return 0.0
+    return 0.6 * math.exp(-max(0, age) / 45)
+
+
+# 正文末尾挂着的关系：「↳ 后续 → 47df3e6fb6b9」「↳ 同一事件 → …」
+LINK = re.compile(r"↳\s*(后续|同一事件)\s*→\s*([0-9a-f]{6,})")
+
+
+def later_of(ix: "Index", bucket: dict, body: str) -> dict | None:
+    """顺着这条的「后续 / 同一事件」，找比它新的那一条里最新的。找不到就 None。
+    12-07：翻出古着店清单，她后来说「不一定去」的那条没跟着来，我照着旧的推荐了。"""
+    cands = []
+    for _kind, bid in LINK.findall(body or ""):
+        b = ix.by_id.get(bid)
+        if b and b["id"] != bucket["id"] and b["date"] > bucket["date"]:
+            cands.append(b)
+    return max(cands, key=lambda b: b["date"]) if cands else None
+
+
+# 虚字：带这些字的两字词（「你不」「的吗」「直都」）几乎哪条正文里都有，不算对上
+FUNC = set("的了吗呢啊吧呀嘛哦么我你他她它这那不也都就在是有和又很还个们着过把被给让")
+CJK = re.compile(r"[\u4e00-\u9fff]{2,}")
+
+
+def semantic_ok(text: str, body: str) -> list[str]:
+    """语义兜底（标签一个没对上时 OB 按整句搜出来的）有没有资格放：
+    她这句里的两字词（去掉天天说的）要有两个以上真出现在那条正文里。返回对上的词，空的就是不放。
+    OB 不给相似度分数，「回家吃」也会硬翻三条，所以要这道门。"""
+    msg = MARKUP.sub("", text or "")
+    grams = []
+    for run in CJK.findall(msg):
+        for i in range(len(run) - 1):
+            g = run[i:i + 2]
+            if g not in COMMON and g not in STOP and g not in grams and not (set(g) & FUNC):
+                grams.append(g)
+    if sum(len(r) for r in CJK.findall(msg)) < 6:
+        return []
+    got = [g for g in grams if g in (body or "")]
+    return got if len(got) >= 2 else []
 
 
 def parse_breath(text: str) -> dict[str, str]:

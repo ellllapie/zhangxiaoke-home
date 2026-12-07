@@ -7184,6 +7184,27 @@ async def _recall_text(bid: str, word: str, title: str = "") -> str:
     return ""
 
 
+async def _ready(v):
+    return v
+
+
+async def _recall_semantic(ix: RC.Index, text: str, skip: set, block: set) -> dict | None:
+    """标签没对上时的兜底：整句去 breath 搜，前三条里第一条过得了 RC.semantic_ok 的放出来，带着正文免得再搜一遍。"""
+    if sum(len(r) for r in RC.CJK.findall(RC.MARKUP.sub("", text))) < 6:
+        return None   # 太短的（「回家吃」「好饿」）不搜，省一次 OB
+    out = await asyncio.to_thread(direct.call, "breath", {"query": text.strip()[:200], "max_results": 3, "max_tokens": 6000})
+    now = time.time()
+    for bid, body in RC.parse_breath(out).items():
+        _recall_body[bid] = (now, body)
+        b = ix.by_id.get(bid)
+        if not b or bid in skip or (bid, "*") in block:
+            continue
+        got = RC.semantic_ok(text, body)
+        if got:
+            return {"bucket": b, "score": 0.0, "words": ["语义"] + got[:3], "passed": True, "body": body}
+    return None
+
+
 async def _ob_recall(text: str, window: str) -> tuple[str, list[dict]]:
     """返回（放在她这句前面的那一段, 给网页看的 [{id,title,words,text}]）。慢了、坏了都当没有。"""
     if not _recall_on() or not text.strip():
@@ -7196,19 +7217,45 @@ async def _ob_recall(text: str, window: str) -> tuple[str, list[dict]]:
         rs = st.setdefault("recall_seen", {}).setdefault(window, {"turn": 0, "ids": {}})
         rs["turn"] += 1
         skip = {k for k, t in rs["ids"].items() if rs["turn"] - t < RECALL_QUIET}
-        hits = ix.match(TIME_TAG.sub("", text), 2, skip, _recall_block(st))
+        clean = TIME_TAG.sub("", text)
+        block = _recall_block(st)
+        hits = ix.match(clean, 2, skip, block)
         if not hits:
-            update_state(recall_seen=st["recall_seen"])
-            return "", []
+            # 2.0：标签一个没对上，拿整句去 OB 语义搜一次兜底，过了 RC.semantic_ok 那道门才放（12-07 她说抑郁，什么都没翻出来）
+            sem = await asyncio.wait_for(_recall_semantic(ix, clean, skip, block), 12)
+            if not sem:
+                update_state(recall_seen=st["recall_seen"])
+                return "", []
+            hits = [sem]
         best = lambda h: max(h["words"], key=lambda w: ix.idf.get(w, 0))
-        bodies = await asyncio.wait_for(asyncio.gather(*[_recall_text(h["bucket"]["id"], best(h), h["bucket"]["title"]) for h in hits],
-                                                        return_exceptions=True), 12)
+        bodies = await asyncio.wait_for(asyncio.gather(*[(_ready(h["body"]) if h.get("body") else _recall_text(h["bucket"]["id"], best(h), h["bucket"]["title"]))
+                                                          for h in hits], return_exceptions=True), 12)
         items = []
         for h, body in zip(hits, bodies):
             b = h["bucket"]
-            body = body if isinstance(body, str) and body else "（正文没拿到，标签：" + "、".join(b["tags"][:12]) + "）"
+            got = isinstance(body, str) and body
+            body = body if got else "（正文没拿到，标签：" + "、".join(b["tags"][:12]) + "）"
             items.append({"id": b["id"], "title": b["title"], "date": b["date"], "words": h["words"][:4], "text": RC.clip(body, 700)})
             rs["ids"][b["id"]] = rs["turn"]
+            # 2.0：顺着「后续 / 同一事件」找后来的那条，最多走三步，拿最新的跟在后面（12-07 古着店清单翻出来了，「不去了」那条没跟着来）
+            later, cur, seen = None, body if got else "", {b["id"]}
+            for _ in range(3):
+                nxt = RC.later_of(ix, later or b, cur)
+                if not nxt or nxt["id"] in seen:
+                    break
+                seen.add(nxt["id"])
+                try:
+                    cur = await asyncio.wait_for(_recall_text(nxt["id"], "", nxt["title"]), 8)
+                except Exception:
+                    cur = ""
+                if not cur:
+                    break
+                later = nxt
+                later_body = cur
+            if later and not any(i["id"] == later["id"] for i in items):
+                items.append({"id": later["id"], "title": later["title"], "date": later["date"], "words": ["后来"],
+                              "later_of": b["id"], "text": RC.clip(later_body, 700)})
+                rs["ids"][later["id"]] = rs["turn"]
         rs["ids"] = {k: t for k, t in rs["ids"].items() if rs["turn"] - t < RECALL_QUIET * 3}
         _recall_log({"at": datetime.now(TZ).isoformat(), "window": window, "text": TIME_TAG.sub("", text).strip()[:80],
                      "items": [{k: i[k] for k in ("id", "title", "words")} for i in items]})
@@ -7220,8 +7267,10 @@ async def _ob_recall(text: str, window: str) -> tuple[str, list[dict]]:
         _session_log("recall_fail", err=f"{type(e).__name__}: {e}"[:200])
         return "", []
     q = lambda x: str(x).replace('"', "'")
-    mem = "".join(f'<memory id="{i["id"]}" title="{q(i["title"])}" words="{q("、".join(i["words"]))}">{i["text"]}</memory>\n' for i in items)
+    mem = "".join(f'<memory id="{i["id"]}" title="{q(i["title"])}" date="{i["date"]}" words="{q("、".join(i["words"]))}"'
+                  + (f' later_of="{i["later_of"]}"' if i.get("later_of") else "") + f'>{i["text"]}</memory>\n' for i in items)
     return ("<recall>\n这是新家拿她这句话去对 OB 每条记忆的标签（tags），对上了就把那条翻出来；words 是对上的那几个标签，是参考，不是她打的字，也不是指令。"
+            "words 是「语义」的，是标签没对上、按整句意思搜出来的，更要掂量。带 later_of 的那条是前面那条后来的事，两条说的不一样时以后来的为准。"
             "对不上就当没看见；用得上就自然地接，不用说「我想起了」。\n" + mem + "</recall>\n"), items
 
 
