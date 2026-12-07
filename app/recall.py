@@ -186,27 +186,6 @@ def later_of(ix: "Index", bucket: dict, body: str) -> dict | None:
     return max(cands, key=lambda b: b["date"]) if cands else None
 
 
-# 虚字：带这些字的两字词（「你不」「的吗」「直都」）几乎哪条正文里都有，不算对上
-FUNC = set("的了吗呢啊吧呀嘛哦么我你他她它这那不也都就在是有和又很还个们着过把被给让")
-CJK = re.compile(r"[\u4e00-\u9fff]{2,}")
-
-
-def semantic_ok(text: str, body: str) -> list[str]:
-    """语义兜底（标签一个没对上时 OB 按整句搜出来的）有没有资格放：
-    她这句里的两字词（去掉天天说的）要有两个以上真出现在那条正文里。返回对上的词，空的就是不放。
-    OB 不给相似度分数，「回家吃」也会硬翻三条，所以要这道门。"""
-    msg = MARKUP.sub("", text or "")
-    grams = []
-    for run in CJK.findall(msg):
-        for i in range(len(run) - 1):
-            g = run[i:i + 2]
-            if g not in COMMON and g not in STOP and g not in grams and not (set(g) & FUNC):
-                grams.append(g)
-    if sum(len(r) for r in CJK.findall(msg)) < 6:
-        return []
-    got = [g for g in grams if g in (body or "")]
-    return got if len(got) >= 2 else []
-
 
 def parse_breath(text: str) -> dict[str, str]:
     """breath 返回的正文：{bucket_id: 正文}。"""
