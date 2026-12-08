@@ -2199,6 +2199,23 @@ _ws_lock = asyncio.Lock()
 _ws_tasks: set = set()
 
 
+# 12-08 她说：别再让 Sonnet 烧中转站的钱，工作间换别的 AI 来干。
+# 「谁来干活」单独选：provider.json 里的 workshop_preset（哪个 API 预设）+ workshop_model（模型名）。
+# 预设要是 Claude 原生格式的接口（DeepSeek、Kimi、GLM 这些都有 /anthropic 地址）。没选就跟以前一样，跟醒来走同一条路、用 Sonnet。
+def _ws_who() -> tuple[dict, str, str]:
+    p = provider()
+    pr = next((x for x in p["presets"] if x.get("id") == p.get("workshop_preset")), None)
+    if not (pr and pr.get("base_url") and pr.get("token")):
+        return _provider_env("wake"), WORKSHOP_MODEL, f"跟醒来一样 · {WORKSHOP_MODEL}"
+    model = (p.get("workshop_model") or pr.get("sonnet") or (pr.get("models") or [""])[0] or WORKSHOP_MODEL).strip()
+    small = pr.get("haiku") or model
+    env = {"ANTHROPIC_BASE_URL": pr["base_url"].rstrip("/"), "ANTHROPIC_AUTH_TOKEN": pr["token"],
+           # Claude Code 自己还会悄悄叫「小模型」做杂事，也指到这家，别又绕回别处扣钱
+           "ANTHROPIC_DEFAULT_OPUS_MODEL": model, "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
+           "ANTHROPIC_DEFAULT_HAIKU_MODEL": small, "ANTHROPIC_SMALL_FAST_MODEL": small}
+    return env, model, f"{pr.get('name') or '预设'} · {model}"
+
+
 def _ws_prompt(j: dict) -> str:
     rd = j["rounds"][-1]
     head = f"这份活编号 {j['id']}，测试的文件夹是 quizzes/{j['quiz']}/。"
@@ -2219,11 +2236,11 @@ async def _ws_run(jid: str) -> None:
         if not j:
             return
         WS.update(jid, status="running")
-        WS.log(jid, "round", f"第 {len(j['rounds'])} 轮开始")
+        wenv, wmodel, wlabel = _ws_who()
+        WS.log(jid, "round", f"第 {len(j['rounds'])} 轮开始 · {wlabel}")
         kw = dict(system_prompt=WS.SYSTEM, permission_mode="bypassPermissions", cwd=str(WS.LAB), setting_sources=[],
-                  max_turns=WORKSHOP_TURNS, model=WORKSHOP_MODEL,
+                  max_turns=WORKSHOP_TURNS, model=wmodel,
                   allowed_tools=["Read", "Write", "Edit", "Glob", "Grep", "Bash"])
-        wenv = _provider_env("wake")
         if wenv:
             kw["env"] = wenv
         client = ClaudeSDKClient(options=ClaudeAgentOptions(**kw))
@@ -2282,7 +2299,7 @@ def _ws_start(jid: str) -> None:
 
 
 @tool("workshop",
-      "工作间：派一个跑 Sonnet 的我去 quiz-lab 仓库里做小测试（写题目、结果、文案，改完自己 commit 推上去）。"
+      "工作间：派一个我（模型由 Ella 在工作间「谁来干活」里选）去 quiz-lab 仓库里做小测试（写题目、结果、文案，改完自己 commit 推上去）。"
       "新活填 quiz（文件夹名，小写英文，比如 perfume）和 task（要做什么，写清楚：测什么、测谁、几种结果、语气，照 PROMPT.md 的填空）；"
       "接着改一份旧活填 id 和 task。派出去马上返回，做完会在这个窗口里叫醒你，只带几行汇报。Ella 点聊天页顶栏那张小桌子就进工作间，能看预览、改字、批注。",
       {"type": "object", "properties": {
@@ -2405,6 +2422,30 @@ async def ws_get(request: Request, jid: str):
     if not j:
         raise HTTPException(404, "没有这份")
     return {"job": j, "log": WS.read_log(jid, 200)}
+
+
+@app.get("/api/workshop-who")
+async def ws_who_get(request: Request):
+    require_auth(request)
+    p = provider()
+    return {"preset": p.get("workshop_preset") or "", "model": p.get("workshop_model") or "", "now": _ws_who()[2],
+            "presets": [{"id": x.get("id"), "name": x.get("name"), "models": x.get("models") or [], "sonnet": x.get("sonnet") or "",
+                         "ok": bool(x.get("base_url") and x.get("token"))} for x in p["presets"]]}
+
+
+@app.post("/api/workshop-who")
+async def ws_who_set(request: Request):
+    require_auth(request)
+    b = await request.json()
+    p = provider()
+    pid = str(b.get("preset") or "")
+    pr = next((x for x in p["presets"] if x.get("id") == pid), None)
+    if pid and not (pr and pr.get("base_url") and pr.get("token")):
+        raise HTTPException(400, "这个预设还没填地址和钥匙，先去 设置 → API 填好")
+    p["workshop_preset"] = pid
+    p["workshop_model"] = str(b.get("model") or "").strip()[:80]
+    _save_provider(p)
+    return {"ok": True, "now": _ws_who()[2]}
 
 
 @app.post("/api/workshop")

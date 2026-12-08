@@ -27,7 +27,7 @@ async function list() {
   history.replaceState(null, "", location.pathname);
   const box = el("div", {}, el("div", { class: "empty" }, "在拿……"));
   const form = newForm();
-  $app.replaceChildren(el("h1", {}, "🧪 工作间"), bookShelf(), form, box);
+  $app.replaceChildren(el("h1", {}, "🧪 工作间"), whoRow(), bookShelf(), form, box);
   try {
     const { jobs } = await api("/api/workshop");
     box.replaceChildren(...(jobs.length ? jobs.map((j) => el("div", { class: "card job", on: { click: () => open(j.id) } },
@@ -47,6 +47,36 @@ function newForm() {
   } } }, "派出去");
   const body = el("div", { style: { display: "none", marginTop: "8px" } }, el("div", { class: "f" }, name), el("div", { class: "f" }, task), go, msg);
   return el("div", { class: "card" }, el("div", { class: "small", style: { cursor: "pointer" }, on: { click: () => (body.style.display = body.style.display ? "" : "none") } }, "＋ 自己派一份新活"), body);
+}
+
+// ── 谁来干活（12-08）：工作间用哪个 API 预设、哪个模型，跟聊天、醒来分开选 ──
+function whoRow() {
+  const pre = el("select"), model = el("input", { placeholder: "模型名", list: "ws-models", style: { width: "200px" } });
+  const dl = el("datalist", { id: "ws-models" }), now = el("span", { class: "small" }, "在拿……"), msg = el("span", { class: "small" });
+  let P = [];
+  const fill = () => {
+    const p = P.find((x) => x.id === pre.value);
+    dl.replaceChildren(...(p ? p.models : []).map((m) => el("option", { value: m })));
+    model.disabled = !p;
+    if (!p) model.value = "";
+  };
+  const save = el("button", { class: "main", on: { click: async () => {
+    save.disabled = true; msg.textContent = "";
+    try { const r = await api("/api/workshop-who", { preset: pre.value, model: model.value.trim() }); now.textContent = "现在：" + r.now; msg.textContent = "换好了，下一轮起生效"; }
+    catch (e) { msg.textContent = e.message; }
+    save.disabled = false;
+  } } }, "换");
+  pre.addEventListener("change", () => { fill(); const p = P.find((x) => x.id === pre.value); if (p) model.value = p.sonnet || p.models[0] || ""; });
+  api("/api/workshop-who").then((d) => {
+    P = d.presets;
+    pre.replaceChildren(el("option", { value: "" }, "跟醒来一样（Sonnet）"),
+      ...P.map((p) => el("option", { value: p.id, disabled: !p.ok }, p.name + (p.ok ? "" : "（没填钥匙）"))));
+    pre.value = d.preset; fill(); model.value = d.model || model.value;
+    now.textContent = "现在：" + d.now;
+  }).catch((e) => (now.textContent = e.message));
+  return el("div", { class: "card" }, el("div", { class: "genrow" }, el("span", { class: "small" }, "🤖 谁来干活"), pre, model, dl, save),
+    el("div", { style: { marginTop: "6px" } }, now, " ", msg),
+    el("div", { class: "small", style: { marginTop: "4px" } }, "新钥匙先在 设置 → API 加一个预设（要 Claude 格式的地址，比如 DeepSeek 的 https://api.deepseek.com/anthropic），再回这里选。"));
 }
 
 // ── 密码本（12-08）：每份测试一本兑换码，一个码一行：复制、打勾（发出去了）、生一批新的 ──
