@@ -130,6 +130,11 @@ def preview_file(quiz: str, sub: str) -> Path | None:
         return LAB / "engine" / "engine.js"
     if re.fullmatch(r"data/[\w-]+\.js", sub):
         return d / "data.js"
+    # 公用图（engine/img/…，比如塔罗牌面）：各份测试都从 img/… 引
+    if sub.startswith("img/"):
+        q = (LAB / "engine" / sub).resolve()
+        if str(q).startswith(str((LAB / "engine" / "img").resolve()) + os.sep) and q.is_file():
+            return q
     p = (d / sub).resolve()
     return p if str(p).startswith(str(d.resolve()) + os.sep) and p.is_file() else None
 
