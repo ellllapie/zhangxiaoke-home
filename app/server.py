@@ -78,6 +78,7 @@ from app import slide as SL
 from app import recall as RC
 from app import letters
 from app import workshop as WS
+from app import quizcodes as QC
 from app import crochet as CROCHET
 from app import tts as TTS
 from app.thoughts import Thoughts, STATUSES as THOUGHT_STATUSES, POCKET_MAX, similar as thought_similar, mask as thought_mask, ID_RE as THOUGHT_ID
@@ -2432,6 +2433,43 @@ async def ws_send(request: Request, jid: str):
         raise HTTPException(400, "没有改动也没有批注")
     WS.add_round(jid, "notes", text)
     _ws_start(jid)
+    return {"ok": True}
+
+
+# ── 密码本：每份测试一本兑换码（app/quizcodes.py，读写 quiz-lab 兑换服务的库） ──
+@app.get("/api/workshop-codes")
+async def wsc_books(request: Request):
+    require_auth(request)
+    return {"books": QC.books()}
+
+
+@app.get("/api/workshop-codes/{test}")
+async def wsc_list(request: Request, test: str):
+    require_auth(request)
+    if not WS.NAME_RE.match(test):
+        raise HTTPException(400, "测试名不对")
+    return {"codes": QC.codes(test)}
+
+
+@app.post("/api/workshop-codes/{test}/new")
+async def wsc_new(request: Request, test: str):
+    require_auth(request)
+    b = await request.json()
+    try:
+        days, n = int(b.get("days")), int(b.get("n"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "天数和个数要填数字")
+    if not WS.NAME_RE.match(test) or days not in (30, 365) or not 1 <= n <= 200:
+        raise HTTPException(400, "天数只能 30 或 365，一次 1 到 200 个")
+    return {"made": QC.new_batch(test, days, n)}
+
+
+@app.post("/api/workshop-codes/{test}/mark")
+async def wsc_mark(request: Request, test: str):
+    require_auth(request)
+    b = await request.json()
+    if not QC.mark(test, str(b.get("code") or ""), bool(b.get("sent"))):
+        raise HTTPException(404, "没有这个码")
     return {"ok": True}
 
 

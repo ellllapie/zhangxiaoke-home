@@ -27,7 +27,7 @@ async function list() {
   history.replaceState(null, "", location.pathname);
   const box = el("div", {}, el("div", { class: "empty" }, "在拿……"));
   const form = newForm();
-  $app.replaceChildren(el("h1", {}, "🧪 工作间"), form, box);
+  $app.replaceChildren(el("h1", {}, "🧪 工作间"), bookShelf(), form, box);
   try {
     const { jobs } = await api("/api/workshop");
     box.replaceChildren(...(jobs.length ? jobs.map((j) => el("div", { class: "card job", on: { click: () => open(j.id) } },
@@ -47,6 +47,65 @@ function newForm() {
   } } }, "派出去");
   const body = el("div", { style: { display: "none", marginTop: "8px" } }, el("div", { class: "f" }, name), el("div", { class: "f" }, task), go, msg);
   return el("div", { class: "card" }, el("div", { class: "small", style: { cursor: "pointer" }, on: { click: () => (body.style.display = body.style.display ? "" : "none") } }, "＋ 自己派一份新活"), body);
+}
+
+// ── 密码本（12-08）：每份测试一本兑换码，一个码一行：复制、打勾（发出去了）、生一批新的 ──
+function bookShelf() {
+  const row = el("div", { class: "books" }, el("span", { class: "small" }, "在拿密码本……"));
+  api("/api/workshop-codes").then(({ books }) => row.replaceChildren(
+    el("span", { class: "small" }, "🔑 密码本"),
+    ...books.map((b) => el("button", { on: { click: () => codebook(b.test) } }, `${b.test} · ${b.total - b.sent}/${b.total}`))))
+    .catch((e) => row.replaceChildren(el("span", { class: "err" }, e.message)));
+  return el("div", { class: "card" }, row);
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = el("textarea", { style: { position: "fixed", opacity: "0" } }); ta.value = t;
+  document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok;
+}
+async function codebook(test) {
+  clearTimeout(timer); cur = null;
+  history.replaceState(null, "", "?codes=" + encodeURIComponent(test));
+  const head = el("div", { class: "small" });
+  const box = el("div", {}, el("div", { class: "empty" }, "在拿……"));
+  const days = el("select", {}, el("option", { value: "30" }, "30 天"), el("option", { value: "365" }, "365 天"));
+  const n = el("input", { type: "number", min: "1", max: "200", value: "20", style: { width: "80px" } });
+  const msg = el("span", { class: "small" });
+  const gen = el("button", { class: "main", on: { click: async () => {
+    gen.disabled = true; msg.textContent = "";
+    try { const r = await api(`/api/workshop-codes/${test}/new`, { days: +days.value, n: +n.value }); msg.textContent = `生好了 ${r.made.length} 个`; await load(); }
+    catch (e) { msg.textContent = e.message; }
+    gen.disabled = false;
+  } } }, "生成一批");
+  $app.replaceChildren(
+    el("h1", {}, el("span", { class: "back", on: { click: list } }, "‹ 全部"), `🔑 ${test} 密码本`),
+    el("div", { class: "card genrow" }, days, n, el("span", { class: "small" }, "个"), gen, msg), head, box);
+  async function load() {
+    let codes;
+    try { ({ codes } = await api(`/api/workshop-codes/${test}`)); } catch (e) { box.replaceChildren(el("div", { class: "err" }, e.message)); return; }
+    const own = codes.filter((c) => !c.shared), shared = codes.filter((c) => c.shared);
+    const left = own.filter((c) => !c.sent).length;
+    head.textContent = own.length ? `还有 ${left} 个没发 · 一共 ${own.length} 个` : "";
+    box.replaceChildren(...(own.length ? own.map(line) : [el("div", { class: "empty" }, "这本还是空的，上面生一批。")]),
+      ...(shared.length ? [el("div", { class: "small", style: { margin: "14px 0 6px" } }, "公用码（放在自动回复里的）"), ...shared.map((c) => line(c, true))] : []));
+  }
+  function line(c, isShared) {
+    const code = el("span", { class: "code" }, c.code);
+    const tick = el("button", { class: "tick", title: "发出去了" }, "✓");
+    const cp = el("button", {}, "复制");
+    const node = el("div", { class: "cline" + (c.sent ? " sent" : "") }, tick, code,
+      el("span", { class: "small meta" }, `${c.days}天 · ${c.status}${c.uses ? ` · 测了${c.uses}次` : ""}`), cp);
+    if (isShared) tick.style.visibility = "hidden";
+    cp.addEventListener("click", async () => { cp.textContent = (await copyText(c.code)) ? "复制好了" : "复制不了"; setTimeout(() => (cp.textContent = "复制"), 1400); });
+    tick.addEventListener("click", async () => {
+      const to = !c.sent; tick.disabled = true;
+      try { await api(`/api/workshop-codes/${test}/mark`, { code: c.code, sent: to }); c.sent = to; node.classList.toggle("sent", to); await load(); }
+      catch (e) { msg.textContent = e.message; }
+      tick.disabled = false;
+    });
+    return node;
+  }
+  load();
 }
 
 // ── 一份活 ──
@@ -173,8 +232,8 @@ function sendBar() {
   return self;
 }
 
-const id0 = new URLSearchParams(location.search).get("id");
-id0 ? open(id0) : list();
+const qs0 = new URLSearchParams(location.search), id0 = qs0.get("id"), cb0 = qs0.get("codes");
+cb0 ? codebook(cb0) : id0 ? open(id0) : list();
 
 // 12-04 输入框跟着键盘：外面那个窗会跟着键盘变矮（core.js openGame），这里等它变完，只滚一次，
 // 而且只在框真的被挡住时才滚。底栏里的「另外想说的」本来就贴着底，不用滚

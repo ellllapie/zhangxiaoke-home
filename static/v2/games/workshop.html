@@ -49,10 +49,19 @@
   .log .text { color: var(--ink); } .log .tool { color: var(--soft); } .log .round { color: var(--plum); font-weight: 600; }
   .empty { color: var(--soft); font-size: 13px; padding: 20px 0; text-align: center; }
   .err { color: #a33; font-size: 13px; }
+  .books { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .genrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .genrow select, .genrow input { width: auto; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: #fff; color: var(--ink); }
+  .cline { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; }
+  .cline .code { font-family: ui-monospace, Menlo, monospace; font-size: 16px; letter-spacing: 1px; }
+  .cline .meta { flex: 1; min-width: 0; }
+  .cline .tick { width: 30px; height: 30px; padding: 0; border-radius: 50%; color: transparent; }
+  .cline.sent .tick { background: var(--plum); border-color: var(--plum); color: #fff; }
+  .cline.sent .code, .cline.sent .meta { color: #b8b0bd; text-decoration: line-through; }
 </style>
 </head>
 <body>
 <div class="app" id="app"></div>
-<script src="workshop.js?v=3"></script>
+<script src="workshop.js?v=4"></script>
 </body>
 </html>
