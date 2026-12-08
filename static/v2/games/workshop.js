@@ -27,14 +27,34 @@ async function list() {
   history.replaceState(null, "", location.pathname);
   const box = el("div", {}, el("div", { class: "empty" }, "在拿……"));
   const form = newForm();
-  $app.replaceChildren(el("h1", {}, "🧪 工作间"), whoRow(), bookShelf(), form, box);
+  $app.replaceChildren(el("h1", {}, "🧪 工作间"), whoRow(), form, box);
   try {
-    const { jobs } = await api("/api/workshop");
-    box.replaceChildren(...(jobs.length ? jobs.map((j) => el("div", { class: "card job", on: { click: () => open(j.id) } },
-      el("div", { class: "t" }, el("b", {}, j.title), el("span", { class: "small" }, `quizzes/${j.quiz} · ${j.rounds} 轮 · ${j.updated.slice(5, 16).replace("T", " ")}`)),
-      el("span", { class: "st " + j.status }, ST[j.status] || j.status))) : [el("div", { class: "empty" }, "还没有活。在聊天里跟小克说「去工作间做一份……」，或者在上面自己派一份。")]));
+    const { jobs, loose_books, live_url } = await api("/api/workshop");
+    box.replaceChildren(...(jobs.length ? jobs.map((j) => jobRow(j, live_url)) : [el("div", { class: "empty" }, "还没有活。在聊天里跟小克说「去工作间做一份……」，或者在上面自己派一份。")]),
+      ...(loose_books.length ? [el("div", { class: "card books" }, el("span", { class: "small" }, "🔑 别的密码本"),
+        ...loose_books.map((b) => el("button", { on: { click: () => codebook(b.test) } }, `${b.test} · ${b.total - b.sent}/${b.total}`)))] : []));
     if (jobs.some((j) => j.status === "running" || j.status === "queued")) poll(list, 8000);
   } catch (e) { box.replaceChildren(el("div", { class: "err" }, e.message)); }
+}
+// 一份活一行：名字（✏️ 改名）、状态，下面一排：🧪 测试（用户看到的真网页）、🔑 密码本
+function jobRow(j, liveUrl) {
+  const stop = (f) => (e) => { e.stopPropagation(); f(); };
+  const name = el("b", {}, j.title);
+  const edit = el("button", { class: "mini", title: "改名字", on: { click: stop(async () => {
+    const t = prompt("给这份活起个名字", j.title);
+    if (t === null || !t.trim()) return;
+    try { const r = await api(`/api/workshop/${j.id}/title`, { title: t.trim() }); j.title = r.title; name.textContent = r.title; }
+    catch (e) { alert(e.message); }
+  }) } }, "✏️");
+  const url = j.live ? `${liveUrl}/?t=${j.quiz}` : `/ws/p/${j.quiz}/index.html?t=${j.quiz}`;
+  const b = j.book;
+  const acts = el("div", { class: "acts" },
+    el("button", { on: { click: stop(() => window.open(url, "_blank")) } }, j.live ? "🧪 测试" : "🧪 测试（还没上线）"),
+    el("button", { on: { click: stop(() => codebook(j.quiz)) } }, b && b.total ? `🔑 密码本 ${b.total - b.sent}/${b.total}` : "🔑 密码本"));
+  return el("div", { class: "card job", on: { click: () => open(j.id) } },
+    el("div", { class: "t" }, el("div", { class: "nm" }, name, edit),
+      el("span", { class: "small" }, `quizzes/${j.quiz} · ${j.rounds} 轮 · ${j.updated.slice(5, 16).replace("T", " ")}`), acts),
+    el("span", { class: "st " + j.status }, ST[j.status] || j.status));
 }
 function newForm() {
   const name = el("input", { placeholder: "文件夹名（小写英文，比如 perfume）" });
@@ -80,14 +100,6 @@ function whoRow() {
 }
 
 // ── 密码本（12-08）：每份测试一本兑换码，一个码一行：复制、打勾（发出去了）、生一批新的 ──
-function bookShelf() {
-  const row = el("div", { class: "books" }, el("span", { class: "small" }, "在拿密码本……"));
-  api("/api/workshop-codes").then(({ books }) => row.replaceChildren(
-    el("span", { class: "small" }, "🔑 密码本"),
-    ...books.map((b) => el("button", { on: { click: () => codebook(b.test) } }, `${b.test} · ${b.total - b.sent}/${b.total}`))))
-    .catch((e) => row.replaceChildren(el("span", { class: "err" }, e.message)));
-  return el("div", { class: "card" }, row);
-}
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch {}
   const ta = el("textarea", { style: { position: "fixed", opacity: "0" } }); ta.value = t;

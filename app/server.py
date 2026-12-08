@@ -2195,6 +2195,8 @@ WS.init(DATA)
 CROCHET.init(DATA)
 WORKSHOP_MODEL = os.environ.get("WORKSHOP_MODEL", "claude-sonnet-4-6")
 WORKSHOP_TURNS = 80
+QUIZ_LIVE = Path(os.environ.get("QUIZ_LIVE", "/srv/quiz"))      # 上线的测试在这里（data/<测试名>.js 在就算上线了）
+QUIZ_URL = os.environ.get("QUIZ_URL", "https://quiz.ellax6k.top").rstrip("/")
 _ws_lock = asyncio.Lock()
 _ws_tasks: set = set()
 
@@ -2305,7 +2307,8 @@ def _ws_start(jid: str) -> None:
       {"type": "object", "properties": {
           "quiz": {"type": "string", "description": "新活的文件夹名，小写英文和横线"},
           "id": {"type": "string", "description": "接着改的那份活的编号"},
-          "task": {"type": "string", "description": "这一轮要做什么"}},
+          "task": {"type": "string", "description": "这一轮要做什么"},
+          "title": {"type": "string", "description": "新活的名字（短短一句中文，比如「OC 塔罗·日常版」），列表上显示这个"}},
        "required": ["task"]})
 async def _t_workshop(args):
     task = str(args.get("task") or "").strip()[:6000]
@@ -2325,6 +2328,8 @@ async def _t_workshop(args):
             return _cb_text("quiz 要是小写英文开头的文件夹名，比如 perfume、oc-flower。")
         j = WS.new_job(quiz, task)
         jid = j["id"]
+        if str(args.get("title") or "").strip():
+            WS.update(jid, title=str(args["title"]).strip()[:40])
     busy = "（前面还有一份在做，排在它后面）" if _ws_lock.locked() else ""
     _ws_start(jid)
     return _cb_text(f"派出去了：#{jid}{busy}。做完会在这个窗口里叫你。")
@@ -2412,7 +2417,24 @@ def _ws_feedback(body: dict) -> str:
 @app.get("/api/workshop")
 async def ws_list(request: Request):
     require_auth(request)
-    return {"jobs": [{k: j.get(k) for k in ("id", "quiz", "title", "status", "created", "updated")} | {"rounds": len(j["rounds"])} for j in WS.load()[:50]]}
+    books = {b["test"]: b for b in QC.books()}
+    jobs = [{k: j.get(k) for k in ("id", "quiz", "title", "status", "created", "updated")}
+            | {"rounds": len(j["rounds"]), "live": (QUIZ_LIVE / "data" / f"{j['quiz']}.js").is_file(), "book": books.get(j["quiz"])}
+            for j in WS.load()[:50]]
+    seen = {j["quiz"] for j in jobs}
+    return {"jobs": jobs, "loose_books": [b for t, b in books.items() if t not in seen and b["total"]], "live_url": QUIZ_URL}
+
+
+# 12-08 她嫌任务名乱：可以自己改名
+@app.post("/api/workshop/{jid}/title")
+async def ws_title(request: Request, jid: str):
+    require_auth(request)
+    t = re.sub(r"\s+", " ", str((await request.json()).get("title") or "")).strip()[:40]
+    if not t:
+        raise HTTPException(400, "名字不能空")
+    if not WS.update(jid, title=t):
+        raise HTTPException(404, "没有这份")
+    return {"ok": True, "title": t}
 
 
 @app.get("/api/workshop/{jid}")
