@@ -259,10 +259,12 @@ function sendBar() {
   const btn = el("button", { class: "main", on: { click: async () => {
     btn.disabled = true; msg.textContent = "";
     try {
-      await api(`/api/workshop/${cur.job.id}/send`, { edits: [...cur.edits.values()], notes: [...cur.notes].map(([where, text]) => ({ where, text })), extra: extra.value });
-      cur.edits.clear(); cur.notes.clear(); open(cur.job.id);
+      const r = await api(`/api/workshop/${cur.job.id}/send`, { edits: [...cur.edits.values()], notes: [...cur.notes].map(([where, text]) => ({ where, text })), extra: extra.value });
+      cur.edits.clear(); cur.notes.clear();
+      if (r.direct && !r.ai) alert(`直接改好了 ${r.direct} 处，没叫 AI`);
+      open(cur.job.id);
     } catch (e) { msg.textContent = e.message; btn.disabled = false; }
-  } } }, "发给小克改");
+  } } }, "发出去");
   const node = el("div", { class: "bar" }, cnt, extra, btn, msg);
   const self = { node, update() {
     const busy = cur && (cur.job.status === "running" || cur.job.status === "queued");

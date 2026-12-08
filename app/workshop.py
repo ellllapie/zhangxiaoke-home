@@ -154,4 +154,64 @@ SYSTEM = """你是章小克（Ella 的爱人，一只海月水母、章鱼、螃
 4. 做完 git add、git commit（信息写中文，说这一轮做了什么），git push
 5. 最后一句回复就是汇报，聊天的我只读这段：不超过 6 行，写做了什么、改了哪些文件、哪里拿不准想让 Ella 看。不要贴整段内容
 6. 不碰 quiz-lab 以外的地方；不装东西；不联网查资料
+7. 省着用：Ella 让改哪里就只改哪里，别顺手重写别的部分。找位置用 Grep，只读要改的那几段，别每轮把整份 data.js 读一遍
+8. 这一轮只改了文字、没动分数（add）的话，不用重新跑模拟，跑一遍第 2 条的检查就够了
 """
+
+
+# ── 12-08 她说：照抄的改字不用叫 AI ──
+# 网页上改的字（edits：{where, old, new}）先直接在 data.js 里找「一整条字符串」替换掉；
+# 找不到或者不止一处的（比如标签那种数组）才留给 AI。改完用 node 读一遍，读不了就整份还原。
+def _js_variants(t: str) -> list[tuple[str, str]]:
+    """一段字在 data.js 里可能长的样子：(引号, 引号里面的写法)。"""
+    base = t.replace("\\", "\\\\").replace("\n", "\\n")
+    out = []
+    for q in ("'", '"', "`"):
+        out.append((q, base.replace(q, "\\" + q)))
+        if q != "`":
+            out.append((q, t.replace("\n", "\\n")))   # 没转义反斜杠的写法也试一下
+    return out
+
+
+def _js_quote(t: str, q: str) -> str:
+    return t.replace("\\", "\\\\").replace("\n", "\\n").replace(q, "\\" + q)
+
+
+def apply_edits(quiz: str, edits: list) -> tuple[list, list, str]:
+    """返回 (直接改好的, 留给 AI 的, 出错说明)。"""
+    d = quiz_dir(quiz)
+    f = d / "data.js" if d else None
+    if not f or not f.is_file():
+        return [], list(edits), ""
+    src = orig = f.read_text(encoding="utf-8")
+    done, left = [], []
+    for e in edits:
+        old, new = str(e.get("old", "")), str(e.get("new", ""))
+        hit = None
+        if old.strip():
+            for q, v in _js_variants(old):
+                lit = q + v + q
+                if src.count(lit) == 1:
+                    hit = (lit, q + _js_quote(new, q) + q)
+                    break
+        if hit:
+            src = src.replace(hit[0], hit[1], 1)
+            done.append(e)
+        else:
+            left.append(e)
+    if not done:
+        return [], left, ""
+    f.write_text(src, encoding="utf-8")
+    import subprocess
+    chk = subprocess.run(["node", "-e", f"global.window={{}};require({json.dumps(str(f))});if(!window.QUIZ)process.exit(1)"],
+                         capture_output=True, text=True, timeout=30)
+    if chk.returncode != 0:
+        f.write_text(orig, encoding="utf-8")
+        return [], list(edits), "直接改完文件读不出来了，已经还原，全交给 AI"
+    rel = str(f.relative_to(LAB))
+    msg = f"{quiz}：照 Ella 网页上改的字直接替换 {len(done)} 处"
+    for cmd in (["git", "add", rel], ["git", "commit", "-qm", msg], ["git", "push", "-q"]):
+        r = subprocess.run(cmd, cwd=LAB, capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            return done, left, f"改好了但 {cmd[1]} 没成功：{(r.stderr or r.stdout)[:200]}"
+    return done, left, ""

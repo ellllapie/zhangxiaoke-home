@@ -2492,12 +2492,22 @@ async def ws_send(request: Request, jid: str):
         raise HTTPException(404, "没有这份")
     if j.get("status") in ("running", "queued"):
         raise HTTPException(409, "还在做，等这一轮交回来")
-    text = _ws_feedback(await request.json())
-    if not text:
+    body = await request.json()
+    edits = [e for e in (body.get("edits") or [])[:200] if isinstance(e, dict) and str(e.get("new", "")) != str(e.get("old", ""))]
+    # 照抄的改字先直接换掉（不叫 AI）；换不了的、批注、另外说的话才派一轮
+    done, left, err = await asyncio.to_thread(WS.apply_edits, j["quiz"], edits) if edits else ([], [], "")
+    text = _ws_feedback({**body, "edits": left})
+    if not text and not done:
         raise HTTPException(400, "没有改动也没有批注")
+    if done:
+        WS.log(jid, "round", f"直接改了 {len(done)} 处（没叫 AI）" + (f"（{err}）" if err else ""))
+    if not text:
+        WS.add_round(jid, "notes", "（只有照抄的改字，直接替换，没派 AI）\n" + _ws_feedback({"edits": done}))
+        WS.update(jid, status="done", round={"report": f"直接改好了 {len(done)} 处，没叫 AI。" + (err or ""), "done": WS._now()})
+        return {"ok": True, "direct": len(done), "ai": False}
     WS.add_round(jid, "notes", text)
     _ws_start(jid)
-    return {"ok": True}
+    return {"ok": True, "direct": len(done), "ai": True}
 
 
 # ── 密码本：每份测试一本兑换码（app/quizcodes.py，读写 quiz-lab 兑换服务的库） ──
