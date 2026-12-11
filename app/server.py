@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+from concurrent.futures import ThreadPoolExecutor
 import base64
 import hashlib
 import hmac
@@ -598,6 +600,16 @@ oldchats = OldChats()
 witch = Witch(diary)
 thoughts = Thoughts(diary, DATA, TZ)
 direct = DirectMCP(CONFIG)
+
+# 12-11：OB 的 breath 一次要等一分钟。它们以前跟取聊天记录挤在同一个默认线程池里（两核只有 6 个位子），
+# 外面 wait_for 超时只是不等了，线程还占着位子。几句话的召回一叠，取记录就排在后面等四十秒到两分钟，
+# 她手机上聊天页就一直是空的。现在找 MCP 的单独一个池子，取记录也单独一个，谁慢都不挤别人。
+_MCP_POOL = ThreadPoolExecutor(12, thread_name_prefix="mcp")
+_HIST_POOL = ThreadPoolExecutor(2, thread_name_prefix="hist")
+
+
+async def _mcp_thread(fn, *args):
+    return await asyncio.get_running_loop().run_in_executor(_MCP_POOL, functools.partial(fn, *args))
 _panel_cache: dict[str, tuple[float, object]] = {}
 
 # ── 常驻的 Claude Code 连接 ─────────────────────────────────────────
@@ -1632,11 +1644,11 @@ async def _t_memo_write(args):
 # 「回没回」不靠信箱的已读，按日期比：他最后一封来信 vs 我最后一封寄出 vs 草稿箱里有没有给他的。
 async def _mail_direct(tool: str, args: dict):
     try:
-        text = await asyncio.to_thread(direct.call, tool, args)
+        text = await _mcp_thread(direct.call, tool, args)
     except ToolMissing:
         if not await _learn_connectors():
             raise
-        text = await asyncio.to_thread(direct.call, tool, args)
+        text = await _mcp_thread(direct.call, tool, args)
     return _mail_json(text)
 
 
@@ -3841,7 +3853,7 @@ async def history(request: Request):
         return {"session_id": None, "messages": [], "pending": load_state().get("wake_pending") or [],
                 "island": load_state().get("island_pending") or [], "calls": load_state().get("call_pending") or []}
     try:
-        built = await asyncio.to_thread(_main_history, sid)   # 别在整理记录的时候卡住正在回的话
+        built = await asyncio.get_running_loop().run_in_executor(_HIST_POOL, _main_history, sid)   # 别在整理记录的时候卡住正在回的话
     except Exception as e:  # 会话文件丢了之类
         return {"session_id": sid, "messages": [], "warning": str(e)}
     st = load_state()
@@ -4671,11 +4683,11 @@ async def _panel_call(key: str, tool: str, args: dict, ttl: float, force: bool =
         return hit[1]
     try:
         try:
-            text = await asyncio.to_thread(direct.call, tool, args)
+            text = await _mcp_thread(direct.call, tool, args)
         except ToolMissing:
             if not await _learn_connectors():
                 raise
-            text = await asyncio.to_thread(direct.call, tool, args)
+            text = await _mcp_thread(direct.call, tool, args)
     except ToolMissing as e:
         raise HTTPException(404, str(e))
     except Exception as e:
@@ -4824,7 +4836,7 @@ async def xinchao_touch(request: Request):
         raise HTTPException(400, "不认识这个动作")
     now = datetime.now(TZ)
     try:
-        text = await asyncio.to_thread(direct.call, "xinchao_event", {
+        text = await _mcp_thread(direct.call, "xinchao_event", {
             "event_id": f"home-touch-{b.get('kind')}-{int(now.timestamp() * 1000)}",
             "exchange": f"她（在新家心潮页上）：{what}。",
             "tone": "warm",
@@ -5069,7 +5081,7 @@ async def nostos_act(request: Request):
     if isinstance(b.get("rev"), int):
         args["expected_revision"] = b["rev"]
     try:
-        text = await asyncio.to_thread(direct.call, "nostos_act", args)
+        text = await _mcp_thread(direct.call, "nostos_act", args)
     except ToolMissing as e:
         raise HTTPException(404, str(e))
     except Exception as e:
@@ -5143,7 +5155,7 @@ async def ob_pulse(request: Request):
             k, _, v = line.replace("：", ": ", 1).partition(": ")
             if k and v and len(k) < 20 and not line.startswith("==="):
                 stats[k.strip()] = v.strip()
-    has_search = await asyncio.to_thread(direct.is_real_ob)
+    has_search = await _mcp_thread(direct.is_real_ob)
     return {"stats": stats, "buckets": buckets, "letters": letters, "raw": text if not buckets else "",
             "can_search": has_search}
 
@@ -5157,7 +5169,7 @@ async def ob_search(request: Request):
     if not q:
         raise HTTPException(400, "搜什么？")
     # 现在的 OB 没有 breath_search 了，搜就用 breath(query=…)
-    tool = "breath_search" if await asyncio.to_thread(direct.has, "breath_search") else "breath"
+    tool = "breath_search" if await _mcp_thread(direct.has, "breath_search") else "breath"
     text = await _panel_call("s:" + q, tool, {"query": q, "max_results": 12}, 60)
     return {"text": _unwrap(text)}
 
@@ -5537,7 +5549,7 @@ async def mail_seen(request: Request):
         uids = [str(m.get("uid")) for m in (items or []) if isinstance(m, dict) and m.get("uid")]
     _mail_mark(f"{folder}:{u}" for u in uids)
     try:   # 信箱那边也标上（老版没有这个工具就算了）
-        await asyncio.to_thread(direct.call, "mail_mark_seen", {"params": {"folder": folder, "uids": uids}})
+        await _mcp_thread(direct.call, "mail_mark_seen", {"params": {"folder": folder, "uids": uids}})
     except Exception:
         pass
     _panel_cache.pop("mail:list:" + folder, None)
@@ -7243,7 +7255,7 @@ _recall_bg = False
 async def _recall_refresh() -> None:
     global _recall_ix, _recall_at, _recall_bg
     try:
-        text = await asyncio.wait_for(asyncio.to_thread(direct.call, "pulse", {}), 60)   # 10/16 实测 pulse 要 16 秒，15 秒会一直超时
+        text = await asyncio.wait_for(_mcp_thread(direct.call, "pulse", {}), 60)   # 10/16 实测 pulse 要 16 秒，15 秒会一直超时
         b = RC.parse_pulse(text)
         if b:
             _recall_ix, _recall_at = RC.Index(b), time.time()
@@ -7286,7 +7298,7 @@ async def _recall_text(bid: str, word: str, title: str = "") -> str:
     for q in [word, title]:
         if not q:
             continue
-        out = await asyncio.to_thread(direct.call, "breath", {"query": q, "max_results": 6, "max_tokens": 6000})
+        out = await _mcp_thread(direct.call, "breath", {"query": q, "max_results": 6, "max_tokens": 6000})
         blocks = RC.parse_breath(out)
         now = time.time()
         for k, v in blocks.items():
