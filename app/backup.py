@@ -15,6 +15,7 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -92,7 +93,7 @@ class Backup:
 
     def _remote_sha(self, token: str, path: str) -> str | None:
         try:
-            return self._req("GET", f"{API}/repos/{self.repo}/contents/{path}", token).get("sha")
+            return self._req("GET", f"{API}/repos/{self.repo}/contents/{urllib.parse.quote(path, safe='/')}", token).get("sha")
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
@@ -120,7 +121,7 @@ class Backup:
                 if sha:
                     body["sha"] = sha
                 try:
-                    res = self._req("PUT", f"{API}/repos/{self.repo}/contents/{path}", token, body)
+                    res = self._req("PUT", f"{API}/repos/{self.repo}/contents/{urllib.parse.quote(path, safe='/')}", token, body)
                     index[rel] = {"hash": h, "sha": res["content"]["sha"]}
                     uploaded += 1
                     break
