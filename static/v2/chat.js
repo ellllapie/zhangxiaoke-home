@@ -366,6 +366,8 @@ function addAssistant(segs = [], model = "", at, tokens = null) {
       if (whole) splitSay(whole).forEach((chunk, ci, all) => {
         const d = el("div", { class: "tx md" + (typing && ci === all.length - 1 ? " typing" : ""), html: md(chunk) });
         const bub = newBub(d);
+        // 12-11 她要「像短信那样冒出来」：正在收的这轮，每个新气泡第一次出现时轻轻弹一下（每帧都重画，只给新的那个加）
+        if (typing && ci >= (this.popped || 0)) { bub.classList.add("pop"); this.popped = ci + 1; }
         bub.dataset.q = chunk;
         bub.classList.toggle("voice-only", VOICE_ONLY.test(chunk));
         bub.classList.toggle("stk-only", STK_ONLY.test(chunk));
@@ -409,7 +411,13 @@ function addAssistant(segs = [], model = "", at, tokens = null) {
         if (moved) pk.append(el("button", { class: "thchip", on: { click: () => openThoughts() } }, `小克动了自己的念头 · ${moved} 处 ›`));
       }
       pk.style.display = pk.childElementCount ? "" : "none";
-      if (typing && !flow.childElementCount) flow.append(newBub());
+      // 还没出字：放一个三个点在跳的小气泡（12-11 以前是个空的灰条）
+      if (typing && !flow.childElementCount) {
+        const dots = newBub(el("div", { class: "dots" }, el("i"), el("i"), el("i")));
+        dots.classList.add("dotsbub");
+        if (!this.dotsShown) { dots.classList.add("pop"); this.dotsShown = true; }
+        flow.append(dots);
+      }
       const swi = this.segs.filter((t) => t.kind === "tool" && /switch_model$/.test(String(t.name || "")) && !t.error)
         .map((t) => String(t.result || "").match(/记下了：(\S+?) → (\S+?)，/)).filter(Boolean).pop();
       sw.textContent = swi ? `🔁 小克换了模型：${prettyModel(swi[1]) || swi[1]} → ${prettyModel(swi[2]) || swi[2]} · 下一句起` : "";
@@ -696,7 +704,8 @@ async function send(text, imgs, regen = null, regenCut = null) {
   setBusy(true);
   // 发之前服务器上的版本。跟页面记着的不一样，说明有一句我回完了她这边还没画（她切走又回来、15 秒的 poll 还没轮到就发了下一句）
   const revAtSend = api("/api/rev").then((r) => r.rev).catch(() => null);
-  const a = addAssistant([], "", Date.now());
+  const sentAt = Date.now();
+  const a = addAssistant([], "", sentAt);
   a.fresh = true;
   a.render(true);
   scrollDown(true);
@@ -716,7 +725,12 @@ async function send(text, imgs, regen = null, regenCut = null) {
   const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; a.render(true); scrollDown(); }); };
   while (true) {
     let value, done;
-    try { ({ value, done } = await reader.read()); } catch { if (!streamBroke) a.error("连接断了。", retry); streamBroke = true; break; }
+    try { ({ value, done } = await reader.read()); } catch {
+      // 12-11：她切出去刷视频，iPhone 把这条连接掐了，回来看到一行红字。我那边其实还在接着回，
+      // 所以这一轮里她离开过，就不报错，静静地从存档重拉；一直在看着还断了，才是真断了
+      if (!streamBroke && !document.hidden && hiddenAt < sentAt) a.error("连接断了。", retry);
+      streamBroke = true; break;
+    }
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i;
@@ -751,7 +765,15 @@ async function send(text, imgs, regen = null, regenCut = null) {
   const before = await revAtSend;
   if (before && lastRev !== null && before !== lastRev) redrawAfterSend = true;
   // 流断了（多半是手机切后台被冻住）：我那边其实还在说完，从存档整页重拉；之后说完了 rev 一变，poll 会再拉一次
-  if (streamBroke || redrawAfterSend) { streamBroke = false; redrawAfterSend = false; loadHistory(undefined, true); return; }
+  if (streamBroke || redrawAfterSend) {
+    const broke = streamBroke;
+    streamBroke = false; redrawAfterSend = false;
+    await loadHistory(undefined, true);
+    // 存档里最后还是她那句：我还在回，先摆三个点；回完 rev 一变，poll 整页重画，点点就没了
+    const lastRow = wrap.lastElementChild;
+    if (broke && lastRow && lastRow.classList.contains("me")) { const w = addAssistant([], "", Date.now()); w.render(true); scrollDown(true); }
+    return;
+  }
   api("/api/rev").then((r) => (lastRev = r.rev)).catch(() => {});   // 自己发的这轮不算「有新东西」，不用整页重刷
   refreshQuota();
   if (regen !== null) loadHistory();   // 重来以后把 ‹ 1/2 › 显示出来
