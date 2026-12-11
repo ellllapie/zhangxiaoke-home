@@ -26,7 +26,7 @@ PART_NAMES = {
 }
 FLAT = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:-(.+))?\.md$")
 NESTED = re.compile(r"^(\d{4}-\d{2}-\d{2})/(.+)\.md$")
-SEQ_TIME = re.compile(r"^(?:\d{1,2}-)?(\d{2})(\d{2})(?:-(.+))?$")
+SEQ_TIME = re.compile(r"^(?:(\d{1,3})-)?(\d{2})(\d{2})(?:-(.+))?$")
 SUFFIX_NAMES = {"guanduan": "官端", "kelivo": "Kelivo", "home": "新家", "handoff": "交接", "claudeai": "claude.ai"}
 NOTES_PATH = os.environ.get("NOTES_PATH", "memories/home/notes.md")
 ELLA_NOTES_PATH = os.environ.get("ELLA_NOTES_PATH", "memories/home/ella-notes.md")
@@ -70,13 +70,16 @@ class Diary:
         if nested:
             m = SEQ_TIME.match(rest)
             if m:
-                suf = m.group(3)
-                label = f"{m.group(1)}:{m.group(2)}"
+                seq, hh, mm, suf = m.group(1), m.group(2), m.group(3), m.group(4)
+                label = f"{hh}:{mm}"
+                if seq:
+                    label = f"{int(seq)} · {label}"
                 if suf:
                     label += " " + SUFFIX_NAMES.get(suf, PART_NAMES.get(suf, suf))
                 if suf == "整理":   # 5 点整理写的是前一天，排在那天最后（11/04 她在页尾找不到）
-                    return label, f"3{m.group(1)}{m.group(2)}"
-                return label, f"1{m.group(1)}{m.group(2)}"
+                    return label, f"3{hh}{mm}"
+                # 12/12 她说顺序乱：先按文件名前面的编号排，同号再按时间（时间写错过，比如 17-3000）
+                return label, f"1{int(seq or 0):03d}{hh}{mm}"
             m = re.match(r"^(?:\d{1,2}-)?(.+)$", rest)
             part = m.group(1) if m else rest
             if part in PART_NAMES:
