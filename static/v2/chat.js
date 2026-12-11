@@ -101,6 +101,7 @@ document.addEventListener("visibilitychange", () => {
   if (busy && curReader && Date.now() - hiddenAt > 20000) { streamBroke = true; curReader.cancel().catch(() => {}); }
   else poll();
 });
+let histFailed = false;
 async function poll() {
   if (document.hidden || busy || !log || !log.isConnected) return;
   let d;
@@ -108,7 +109,8 @@ async function poll() {
   if (d.back) { statusEl.textContent = "自己回来了，在忙…"; backShown = true; return; }
   if (d.sliding) { statusEl.textContent = "在收拾窗口…"; backShown = true; return; }
   if (backShown) { statusEl.textContent = "在"; backShown = false; }
-  if (lastRev !== null && d.rev !== lastRev && !viewing) await loadHistory(undefined, true);
+  // 12-11：第一次没拿到记录时 lastRev 还是 null，以前这里直接把新版本号记下，之后就再也不去拿，页面一直停在旧的
+  if (!viewing && (histFailed || (lastRev !== null && d.rev !== lastRev))) await loadHistory(undefined, true);
   lastRev = d.rev;
 }
 export function refresh() { if (!busy && !viewing) loadHistory(); }
@@ -522,9 +524,11 @@ async function loadHistory(sid, keep = false, older = false) {
       const bar = el("div", { class: "err", style: "cursor:pointer" }, msg);
       bar.onclick = () => { bar.remove(); loadHistory(sid, keep, older); };
       if (wrap.childElementCount) wrap.prepend(bar); else wrap.replaceChildren(bar);
+      if (!sid) histFailed = true;   // poll 看到这个会再去拿，不会把没拿到当成已经是新的
       return;
     }
   }
+  if (!sid) histFailed = false;
   if (main) keepMain(d);
   // 先画的旧的那份还在屏幕上、她已经发出一句在等回：现在整页换掉会把她那句和正在回的话一起抹掉。等这一轮回完再换
   if (busy && !older) { redrawAfterSend = true; historyReady = true; return; }
