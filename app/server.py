@@ -3858,6 +3858,19 @@ async def history(request: Request):
         return {"session_id": sid, "messages": [], "warning": str(e)}
     st = load_state()
     msgs = _mark_versions(st, sid, _split_old(built))
+    total = len(msgs)
+    sig = _hist_sig(msgs[-1]) if msgs else ""
+    tail = {"pending": st.get("wake_pending") or [], "island": st.get("island_pending") or [],
+            "calls": st.get("call_pending") or [], "channel": provider().get("chat"), "ctx": (st.get("ctx") or {}).get(sid)}
+    # 12-11：手机里已经有前面那些了，只给它没有的几句。have=它手里一共几条，sig=它最后那条的指纹；
+    # 对不上（重来过、正在回的那句当时只有半截、换了窗口）就照旧整段给
+    try:
+        have = int(request.query_params.get("have") or -1)
+    except ValueError:
+        have = -1
+    if 0 < have <= total and request.query_params.get("sid") == (sid or "") \
+            and _hist_sig(msgs[have - 1]) == request.query_params.get("sig"):
+        return {"session_id": sid, "delta": True, "messages": msgs[have:], "total": total, "sig": sig, **tail}
     # 前面很长：默认只给最后 HISTORY_TAIL 条（打开快、手机画得快），网页顶上有「往上还有 N 条」，点一下再多给一些
     more = 0
     if request.query_params.get("all") != "1":
@@ -3868,8 +3881,11 @@ async def history(request: Request):
         if len(msgs) > n:
             more = len(msgs) - n
             msgs = msgs[more:]
-    return {"session_id": sid, "messages": msgs, "more_old": more, "pending": st.get("wake_pending") or [],
-            "island": st.get("island_pending") or [], "calls": st.get("call_pending") or [], "channel": provider().get("chat"), "ctx": (st.get("ctx") or {}).get(sid)}
+    return {"session_id": sid, "messages": msgs, "more_old": more, "total": total, "sig": sig, **tail}
+
+
+def _hist_sig(m: dict) -> str:
+    return hashlib.sha1(json.dumps(m, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 @app.get("/api/sessions")
