@@ -505,17 +505,20 @@ async function loadHistory(sid, keep = false, older = false) {
   historyReady = false;
   const prevTop = log ? log.scrollTop : 0, prevH = log ? log.scrollHeight : 0, wasStick = stick;
   const main = !sid && showN === TAIL;
+  const c = main ? cachedMain() : null;
   if (main && !keep && !older && !wrap.childElementCount) {
-    const c = cachedMain();
     if (c && c.messages) { draw(c, sid); scrollDown(true); }   // 先给旧的，historyReady 还是 false：这时点 ↻ 会等新的
   }
+  // 12-11：手机里那份带着「一共几条、最后一条的指纹」，就只问东京它后面新多了哪几句（她说「只拿没有的那句就好了」）
+  const canDelta = !!(c && c.messages && c.messages.length && c.total && c.sig);
   // 版本号要在拿记录之前取：反过来的话，这两步中间回完的那句会被当成已经画过
   const revBefore = api("/api/rev").then((r) => r.rev).catch(() => null);
   let d;
   // 12-11：iPhone 上 fetch 偶尔还没出门就失败（Safari 报「Load failed」，东京日志里一次都没有），
   // 以前一失败就把先画好的旧记录整页换成一行错，她就什么都看不见了。现在网络那种失败重试两次；
   // 还是不行，旧的那份留在屏幕上，只在最上面加一行可以点的「没拿到最新的，点一下再试」。
-  const path = sid ? `/api/sessions/${sid}` : `/api/history?n=${showN}`;
+  const path = sid ? `/api/sessions/${sid}` : `/api/history?n=${showN}` +
+    (canDelta ? `&have=${c.total}&sig=${encodeURIComponent(c.sig)}&sid=${encodeURIComponent(c.session_id || "")}` : "");
   for (let i = 0; ; i++) {
     try { d = await api(path); break; }
     catch (e) {
@@ -529,6 +532,11 @@ async function loadHistory(sid, keep = false, older = false) {
     }
   }
   if (!sid) histFailed = false;
+  if (d.delta) {   // 只来了新的那几句：接在手机里那份后面，还是只留最后 showN 条
+    const all = c.messages.concat(d.messages), kept = all.slice(-showN);
+    d = { ...d, messages: kept, more_old: d.total - kept.length };
+    delete d.delta;
+  }
   if (main) keepMain(d);
   // 先画的旧的那份还在屏幕上、她已经发出一句在等回：现在整页换掉会把她那句和正在回的话一起抹掉。等这一轮回完再换
   if (busy && !older) { redrawAfterSend = true; historyReady = true; return; }
