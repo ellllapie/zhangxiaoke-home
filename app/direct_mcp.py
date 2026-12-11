@@ -27,6 +27,8 @@ class DirectMCP:
         self._locks: dict[str, threading.Lock] = {}
         self._locks_guard = threading.Lock()
         self._tools: dict[str, tuple[float, set[str]]] = {}
+        # 问不通的服务器记一下，10 分钟内找工具先跳过它（12-11：163 邮箱卡死，每次白等 40 秒）
+        self._dead: dict[str, tuple[float, str]] = {}
         # claude.ai 连接器的地址（服务器那边从 Claude Code 问来的）。不带令牌，能直接连上的才用得了。
         self.extra: dict[str, dict] = {}
 
@@ -80,10 +82,11 @@ class DirectMCP:
             raise RuntimeError(f"{name}: {res['error'].get('message') or res['error']}")
         return res.get("result")
 
-    def _init(self, name: str, conf: dict) -> None:
+    def _init(self, name: str, conf: dict, timeout: float = 40) -> None:
         self._sessions[name] = None
         self._rpc(name, conf, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
-                                             "clientInfo": {"name": "zhangxiaoke-home-panel", "version": "1"}}, 1)
+                                             "clientInfo": {"name": "zhangxiaoke-home-panel", "version": "1"}}, 1,
+                  timeout=timeout)
         try:
             self._rpc(name, conf, "notifications/initialized", {}, None, timeout=8)
         except Exception:
@@ -93,27 +96,39 @@ class DirectMCP:
         with self._locks_guard:
             return self._locks.setdefault(name, threading.Lock())
 
-    def _call_rpc(self, name: str, conf: dict, method: str, params: dict):
+    def _call_rpc(self, name: str, conf: dict, method: str, params: dict, timeout: float = 40):
         with self._lock(name):
             if name not in self._sessions:
-                self._init(name, conf)
+                self._init(name, conf, timeout)
         seen = self._sessions.get(name)
         try:
-            return self._rpc(name, conf, method, params, int(time.time() * 1000) % 1_000_000_000)
+            return self._rpc(name, conf, method, params, int(time.time() * 1000) % 1_000_000_000, timeout)
         except Exception as e:
             msg = str(e).lower()
             if "session" in msg or "http 404" in msg or "http 400" in msg or "initialized" in msg:
                 with self._lock(name):
                     if self._sessions.get(name) == seen:   # 别人已经重新握过手了就不用再握
-                        self._init(name, conf)
-                return self._rpc(name, conf, method, params, int(time.time() * 1000) % 1_000_000_000)
+                        self._init(name, conf, timeout)
+                return self._rpc(name, conf, method, params, int(time.time() * 1000) % 1_000_000_000, timeout)
             raise
 
-    def tools_of(self, name: str, conf: dict) -> set[str]:
+    PROBE_TIMEOUT = 5    # 问「你有哪些工具」最多等几秒
+    DEAD_FOR = 600       # 问不通的跳过多久
+
+    def tools_of(self, name: str, conf: dict, retry_dead: bool = False) -> set[str]:
         hit = self._tools.get(name)
         if hit and time.time() - hit[0] < 600:
             return hit[1]
-        res = self._call_rpc(name, conf, "tools/list", {}) or {}
+        dead = self._dead.get(name)
+        if dead and not retry_dead and time.time() - dead[0] < self.DEAD_FOR:
+            raise RuntimeError(f"刚才问不通，先跳过（{dead[1]}）")
+        try:
+            res = self._call_rpc(name, conf, "tools/list", {}, timeout=self.PROBE_TIMEOUT) or {}
+        except Exception as e:
+            self._dead[name] = (time.time(), str(e)[:120])
+            self._sessions.pop(name, None)   # 下次重新握手，别拿着半截会话号
+            raise
+        self._dead.pop(name, None)
         names = {t.get("name") for t in res.get("tools", [])}
         self._tools[name] = (time.time(), names)
         return names
@@ -138,16 +153,30 @@ class DirectMCP:
         """有好几个服务器都有这个工具时（比如心潮自带一份旧的 OB），优先真正的 OB。
         以前认「有 breath_search 的那个」，可现在的 OB 没有 breath_search 了（10/16 发现），于是一直落到心潮那份上。
         现在按：有 breath_search 最先；其次有信件（letter_read）、又不是心潮（没有 xinchao_context）的那个。"""
-        errs, hits = [], []
-        for name, conf in self._servers().items():
+        errs, hits, skipped = [], [], []
+        servers = self._servers()
+
+        def probe(name, conf, retry_dead=False):
+            d = self._dead.get(name)
+            was_skipped = (not retry_dead and d is not None and time.time() - d[0] < self.DEAD_FOR)
             try:
-                tools = self.tools_of(name, conf)
+                tools = self.tools_of(name, conf, retry_dead)
             except Exception as e:
                 errs.append(f"{name}：{e}")
-                continue
+                if was_skipped:          # 这次是直接跳过的，没真去问；刚问过才失败的不再敲第二遍
+                    skipped.append(name)
+                return
             if tool in tools:
                 rank = 2 if "breath_search" in tools else 1 if ("letter_read" in tools and "xinchao_context" not in tools) else 0
                 hits.append((name, conf, rank))
+
+        for name, conf in servers.items():
+            probe(name, conf)
+        # 活着的里面都没有，才回头再敲一次被跳过的（可能它只是刚才冷启动慢）
+        if not hits and skipped:
+            errs.clear()
+            for name in skipped:
+                probe(name, servers[name], retry_dead=True)
         if hits:
             hits.sort(key=lambda h: -h[2])
             return hits[0][0], hits[0][1]
