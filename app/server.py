@@ -7707,22 +7707,24 @@ async def chat(request: Request):
                     _session_log("regen", base=regen_base, at=regen, new=sid)
                     update_state(session_id=sid)
             nudge = _ctx_nudge(sid)
-            await _dream_to_note()
+            _t0 = time.monotonic(); _tm = {}
+            await _dream_to_note(); _tm["dream"] = time.monotonic() - _t0
             notes = _notes_unseen("chat", ("wake", "dream"))
             if notes:
                 pre["p"] = "".join(f'<self-note from="{NOTE_FROM.get(n["from"], n["from"])}" at="{n["at"][5:16].replace("T", " ")}">{n["text"]}</self-note>\n'
                                    for n in notes[-8:]) + pre["p"]
-            tl = await _thought_context("" if sid else "新窗口")
+            tl = await _thought_context("" if sid else "新窗口"); _tm["thoughts"] = time.monotonic() - _t0
             if tl:
                 pre["p"] = "<thoughts>" + " ".join(tl) + "</thoughts>\n" + pre["p"]
             pre["p"] = nudge + pre["p"]
             if text:
                 pre["p"] = await asyncio.to_thread(_xinchao_now_block, sid) + pre["p"]
+            _tm["xinchao"] = time.monotonic() - _t0
             if call:   # 电话：紧挨着她的话，放在所有自动加的东西后面
                 pre["p"] += (f'<on-call at="{datetime.now(TZ).strftime("%H:%M")}">'
                              f'{CALL_START if call == "start" else CALL_ON}</on-call>\n')
             window = sid or "new"
-            ob_mem, ob_items = await _ob_recall(text, window)
+            ob_mem, ob_items = await _ob_recall(text, window); _tm["recall"] = time.monotonic() - _t0
             if ob_mem:
                 pre["p"] = ob_mem + pre["p"]
                 q.put_nowait(_sse({"type": "recall", "items": [{k: i[k] for k in ("id", "title", "date", "words", "text")} for i in ob_items]}))
@@ -7770,6 +7772,7 @@ async def chat(request: Request):
                 asyncio.create_task(_reply_push("".join(reply_bits)))
             if finished:
                 cur_sid = load_state().get("session_id")
+                _tm["reply"] = time.monotonic() - _t0
                 info = await _ctx_note(_client, cur_sid)
                 if info:
                     q.put_nowait(_sse({"type": "ctx", **info}))
@@ -7824,6 +7827,11 @@ async def chat(request: Request):
                 if st.get("session_id") and st["session_id"] != regen_base:
                     _regen_register(st, regen_base, regen, st["session_id"], forked)
                     save_state(st)
+            try:   # 12-11：12-10 夜里那一句前面卡了七分多钟、后面又锁到一点多，记下每一步用了多久，下次慢了能查是哪一步
+                if "_tm" in locals() and time.monotonic() - _t0 > 30:
+                    _session_log("slow_turn", total=round(time.monotonic() - _t0), **{k: round(v) for k, v in _tm.items()})
+            except Exception:
+                pass
             _turn_lock.release()
             if detached:
                 asyncio.create_task(_warm())   # 收图时断开了，先接回来，下一句不用等开机
