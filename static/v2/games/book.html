@@ -35,9 +35,9 @@ textarea{min-height:12em;resize:vertical}
 .warn{color:#9a3b2c;font-size:14px;margin-bottom:.6em}
 .sec{font-size:clamp(12px,3.2vw,14px);letter-spacing:.3em;opacity:.55;margin:1.3em 0 .5em;padding-bottom:.25em;border-bottom:1px solid rgba(74,58,44,.18)}
 .sec:first-child{margin-top:0}
-.ing{display:flex;align-items:baseline;gap:.5em;padding:.32em 0;border-bottom:1px dashed rgba(74,58,44,.14);font-size:clamp(13px,3.6vw,16px);line-height:1.5}
-.ing .n{flex:none}.ing .e{font:11px/1.4 system-ui,sans-serif;opacity:.5}
-.ing .w{margin-left:auto;font:11px/1.4 system-ui,sans-serif;opacity:.55;text-align:right}
+.ing{display:flex;align-items:flex-start;gap:.6em;padding:.38em 0;border-bottom:1px dashed rgba(74,58,44,.14);font-size:clamp(13px,3.6vw,16px);line-height:1.5}
+.ing .nm{flex:1 1 auto;min-width:0}.ing .n{display:block}.ing .e{display:block;font:11px/1.4 system-ui,sans-serif;opacity:.5;overflow-wrap:anywhere}
+.ing .pw{white-space:nowrap}.ing .w{flex:0 1 52%;font:11px/1.5 system-ui,sans-serif;opacity:.55;text-align:right;padding-top:.2em}
 .tm{font-size:clamp(13px,3.6vw,16px);line-height:1.8}.tm b{font-weight:400;opacity:.6;display:inline-block;min-width:3em}
 .src{font:12px/1.6 system-ui,sans-serif;opacity:.5;margin-top:1em}
 .acts{position:sticky;bottom:0;margin-top:.8em;padding:1.1em 0 .4em;display:flex;flex-wrap:wrap;align-items:center;background:linear-gradient(rgba(240,229,208,0),#f0e5d0 40%)}
@@ -49,6 +49,10 @@ textarea::placeholder,input.in::placeholder{color:rgba(74,58,44,.45)}
 input.in.q{-webkit-appearance:none;appearance:none;font-size:16px;line-height:1.5;padding:.35em .1em;margin:.2em 0 .6em;background:transparent;border:0;border-bottom:1px solid rgba(74,58,44,.3);border-radius:0;outline:none;box-shadow:none}
 input.in.q:focus{border-bottom-color:rgba(74,58,44,.6)}
 input.in.q::-webkit-search-cancel-button{-webkit-appearance:none}
+.qbox{position:relative}.qbox input.in.q{padding-right:1.6em}
+.qx{position:absolute;right:.1em;top:50%;transform:translateY(-60%);font-style:normal;font:18px/1 system-ui;opacity:.4;cursor:pointer;padding:.3em}
+.row .hint{display:block;font:12px/1.5 system-ui,sans-serif;opacity:.45;margin-top:.1em}
+.tox{font:11px/1 system-ui;color:#9a3b2c;border:1px solid rgba(154,59,44,.5);border-radius:3px;padding:1px 3px;margin-right:.4em;vertical-align:2px}
 .rtop{display:flex;align-items:center;gap:.6em;position:relative;margin-bottom:.2em}.rtop .meta{margin:0}
 .saved{font:11px system-ui;opacity:.4}
 .more{margin-left:auto;background:none;border:0;font:18px/1 system-ui;color:inherit;opacity:.45;padding:2px 4px;cursor:pointer}
@@ -72,6 +76,7 @@ textarea.ttl{font-size:clamp(18px,4.8vw,24px);line-height:1.4;background:none;le
 .nav .ch:before{content:"·  "}
 .nav .sub{font-size:clamp(10px,2.9vw,14px);padding:.3em 0 .3em .9em;cursor:pointer;opacity:.85;line-height:1.35}
 .nav .sub.on{opacity:1;font-weight:600}
+.nav .sub .d{display:block;font-size:.8em;opacity:.75;letter-spacing:.02em}
 #cloth{position:fixed;left:10px;bottom:10px;z-index:3;display:flex;gap:6px}
 #cloth i{width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8);background:center/cover;cursor:pointer;display:block}
 #toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(30,25,20,.85);color:#fff;font:13px system-ui;padding:6px 14px;border-radius:14px;opacity:0;transition:opacity .3s;z-index:9;pointer-events:none}
@@ -123,7 +128,7 @@ const save=()=>{try{localStorage.setItem("bos.st",JSON.stringify({ch:st.ch,fold:
 function fmt(at){const d=new Date(at);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
 function subs(){ // 当前章节的条目：[id, 名字]
   if(st.ch==="占卜")return D.runes?D.runes.map((r)=>[r.id,`${fmt(r.at).split(" ")[0]} ${r.deck==="tarot"&&r.spread==="free"?"塔罗随手抽":SPREAD[r.spread]||"卢恩"}`]):[];
-  if(st.ch==="自我记录")return [["new","✎ 写一页"],...(D.notes||[]).map((n)=>[n.id,n.id.slice(5,10).replace("-","/")+" "+(n.text||"").split("\n")[0].slice(0,8)])];
+  if(st.ch==="自我记录")return [["new","✎ 写一页"],...(D.notes||[]).map((n)=>[n.id,n.id.slice(5,10).replace("-","/")+" "+((n.text||"").split("\n")[0].slice(0,6)||"（图）")])];
   if(st.ch==="配方")return D.recipes?D.recipes.map((r,i)=>[String(i),r.name]):[];
   if(st.ch==="资料")return Object.entries(KIND).map(([k,v])=>["kind:"+k,v]);
   return [];
@@ -157,9 +162,13 @@ function moreMenu(e){e.stopPropagation();$("menu").classList.toggle("on")}
 document.addEventListener("click",()=>{const m=$("menu");if(m)m.classList.remove("on")});
 // 写着就存：停笔一秒存一次，离开这一格也存
 let saveT=null;
-document.addEventListener("input",(e)=>{if(!e.target.classList.contains("w"))return;grow(e.target);if(st.ch!=="占卜")return;
-  clearTimeout(saveT);if($("saved"))$("saved").textContent="";saveT=setTimeout(saveMemo,1000)});
-document.addEventListener("focusout",(e)=>{if(e.target.classList.contains("w")&&st.ch==="占卜"&&saveT){clearTimeout(saveT);saveT=null;saveMemo()}});
+let noteT=null;
+document.addEventListener("input",(e)=>{if(!e.target.classList.contains("w"))return;grow(e.target);if($("saved"))$("saved").textContent="";
+  if(st.ch==="占卜"){clearTimeout(saveT);saveT=setTimeout(saveMemo,1000)}
+  else if(st.ch==="自我记录"){clearTimeout(noteT);noteT=setTimeout(saveNote,1000)}});
+document.addEventListener("focusout",(e)=>{if(!e.target.classList.contains("w"))return;
+  if(st.ch==="占卜"&&saveT){clearTimeout(saveT);saveT=null;saveMemo()}
+  if(st.ch==="自我记录"&&noteT){clearTimeout(noteT);saveNote()}});
 async function verdict(v){const r=D.runes.find((x)=>x.id===st.id);r.verdict=r.verdict===v?"":v;draw();try{await api("/api/runes/book",{item:r})}catch(e){toast("没存上："+e.message)}}
 function keepRunes(){try{localStorage.setItem("bos.runes",JSON.stringify({items:D.runes}))}catch{}}
 async function delRune(){const r=D.runes.find((x)=>x.id===st.id);if(!r||!confirm("删掉这一次占卜？删了就找不回来了。"))return;
@@ -167,20 +176,31 @@ async function delRune(){const r=D.runes.find((x)=>x.id===st.id);if(!r||!confirm
 async function saveMemo(){saveT=null;const r=D.runes.find((x)=>x.id===st.id);if(!r)return;r.memo=($("memo")?.value||"").trim().slice(0,1000);r.desc=($("desc")?.value||"").trim().slice(0,2000);if($("qin"))r.q=$("qin").value.trim().slice(0,200);if(r.rounds)document.querySelectorAll("textarea.rq").forEach((t)=>{r.rounds[+t.dataset.i].q=t.value.trim().slice(0,400)});
   try{await api("/api/runes/book",{item:r});keepRunes();if($("saved"))$("saved").textContent="已存"}catch(e){toast("没存上："+e.message)}}
 
+// 12-12 跟占卜那页一样：横线本子，写着就自己存，写过的随时能改；删除收进右上角「⋯」。
 function pageNote(){
   if(!D.notes)return["<div class='empty'>在翻……</div>",""];
-  if(st.id==="new"||!st.id)return[`<h2>${new Date().getMonth()+1} 月 ${new Date().getDate()} 日</h2><div class="meta">写一页 · 存进女巫笔记</div><div id="pic"></div><label class="pill" style="display:inline-block">贴一张图<input type="file" accept="image/*" hidden onchange="pickImg(this)"></label>`,
-    `<textarea id="ta" placeholder="今天……"></textarea><div style="margin-top:.6em"><button class="pill" onclick="saveNote()">存</button></div>`];
-  const n=D.notes.find((x)=>x.id===st.id);if(!n)return["",""];
-  return[`<h2>${n.id.slice(5,10).replace("-"," 月 ")} 日</h2><div class="meta">${n.id.slice(11)} · ${esc(n.who||"")}</div>${n.img?`<div class="photo"><img src="${esc(n.img)}"></div>`:""}`,
-    `<div class="body">${esc(n.text)}</div><div style="margin-top:1.2em"><button class="pill" onclick="delNote()">删掉这一页</button></div>`];
+  const n=st.id&&st.id!=="new"?D.notes.find((x)=>x.id===st.id):null;
+  if(st.id&&st.id!=="new"&&!n)return["",""];
+  const d=n?new Date(n.id.replace(" ","T")):new Date(),img=n?n.img:newImg;
+  const head=`<h2>${d.getMonth()+1} 月 ${d.getDate()} 日</h2><div class="rtop"><span class="meta">${n?esc(n.id.slice(11)+(n.who?" · "+n.who:"")):"写一页"}</span><span id="saved" class="saved"></span>`+
+    (n?`<button class="more" onclick="moreMenu(event)">⋯</button><div class="menu" id="menu"><button onclick="delNote()">删掉这一页</button></div>`:"")+`</div>`+
+    `<div id="pic">${img?`<div class="photo"><img src="${esc(img)}"></div>`:""}</div>`+
+    (n?"":`<label class="vd" style="display:inline-block;margin:-.2em 0 .6em">＋ 贴一张图<input type="file" accept="image/*" hidden onchange="pickImg(this)"></label>`);
+  return[head,`<textarea class="w" id="nt" rows="4" placeholder="今天……">${esc(n?n.text:"")}</textarea>`];
 }
 let newImg="";
 async function pickImg(inp){const f=inp.files[0];if(!f)return;toast("在传……");
-  try{const blob=await shrink(f);const r=await api("/api/upload/raw",null,blob);newImg=r.url;$("pic").innerHTML=`<div class="photo"><img src="${esc(newImg)}"></div>`}catch(e){toast("没传上："+e.message)}}
+  try{const blob=await shrink(f);const r=await api("/api/upload/raw",null,blob);newImg=r.url;$("pic").innerHTML=`<div class="photo"><img src="${esc(newImg)}"></div>`;saveNote()}catch(e){toast("没传上："+e.message)}}
 function shrink(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob((b)=>b?ok(b):no(new Error("读不出来")),"image/jpeg",.84)};im.onerror=()=>no(new Error("读不出来"));im.src=URL.createObjectURL(file)})}
-async function saveNote(){const t=$("ta").value;if(!t.trim()&&!newImg)return;
-  try{const d=await api("/api/witch/note",{text:t,img:newImg});D.notes=d.notes||[];newImg="";st.id=D.notes[0]?.id||null;toast("存好了");draw()}catch(e){toast("没存上："+e.message)}}
+let noteBusy=null;
+async function saveNote(){noteT=null;const ta=$("nt");if(!ta)return;if(noteBusy){await noteBusy}
+  const t=ta.value,cur=st.id&&st.id!=="new"?D.notes.find((x)=>x.id===st.id):null;
+  if(cur?cur.text===t.trim():!t.trim()&&!newImg)return;
+  noteBusy=(async()=>{try{
+    const d=cur?await api("/api/witch/note",{op:"edit",id:cur.id,text:t}):await api("/api/witch/note",{text:t,img:newImg});
+    D.notes=d.notes||[];if(!cur){newImg="";st.id=D.notes[0]?.id||null}
+    if($("saved"))$("saved").textContent="已存";draw()}catch(e){toast("没存上："+e.message)}finally{noteBusy=null}})();
+  await noteBusy}
 async function delNote(){if(!confirm("删掉这一页？"))return;try{const d=await api("/api/witch/note",{op:"del",id:st.id});D.notes=d.notes||[];st.id=null;draw()}catch(e){toast("没删掉："+e.message)}}
 
 function pageRecipe(){
@@ -188,7 +208,7 @@ function pageRecipe(){
   const r=D.recipes[+st.id];
   if(!r)return[`<h2>配方</h2><div class="meta">${D.recipes.length} 个</div>`,`<div class="empty">从右边挑一个。</div>`];
   const ing=(r.ingredients||[]).map((i)=>typeof i==="string"?`<div class="ing"><span class="n">${esc(i)}</span></div>`:
-    `<div class="ing"><span class="n">${esc(i.herbCn||i.name||i.herb||"")}</span>${i.herbCn&&i.herb?`<span class="e">${esc(i.herb)}</span>`:""}<span class="w">${esc([...(i.powers||[]).slice(0,3)].join(" · "))}${i.element||i.planet?`<br>${esc([i.element,i.planet].filter(Boolean).join(" · "))}`:""}</span></div>`).join("");
+    `<div class="ing"><span class="nm"><span class="n">${esc(i.herbCn||i.name||i.herb||"")}</span>${i.herbCn&&i.herb?`<span class="e">${esc(i.herb)}</span>`:""}</span><span class="w">${(i.powers||[]).slice(0,3).map((x)=>`<span class="pw">${esc(x)}</span>`).join(" · ")}${i.element||i.planet?`<br>${esc([i.element,i.planet].filter(Boolean).join(" · "))}`:""}</span></div>`).join("");
   const t=r.timing||{},tm=[["日子",t.bestDay],["月相",t.bestMoonPhase]].filter(([,v])=>v).map(([k,v])=>`<div class="tm"><b>${k}</b>${esc(v)}</div>`).join("")+(t.notes?`<div class="body" style="opacity:.8;margin-top:.3em">${esc(t.notes)}</div>`:"");
   return[`<h2>${esc(r.name)}</h2><div class="meta">${r.nameEn?esc(r.nameEn)+" · ":""}${(r.intent||[]).map((i)=>INTENT[i]||i).join(" · ")}</div>${r.description?`<div class="body">${esc(r.description)}</div>`:""}${r.source?`<div class="src">出处：${esc(r.source)}</div>`:""}`,
     `${ing?`<div class="sec">材料 · ${(r.ingredients||[]).length} 样</div>${ing}`:""}${tm?`<div class="sec">时机</div>${tm}`:""}${r.instructions?`<div class="sec">做法</div><div class="body">${esc(r.instructions)}</div>`:""}`];
@@ -198,29 +218,46 @@ function pageLib(){
   if(!D.lib)return["<div class='empty'>在翻图鉴……</div>",""];
   if(st.id&&!st.id.startsWith("kind:")){const it=D.lib.find((x)=>x.zh===st.id);if(it)return[
     `<span class="back" onclick="st.id='kind:'+st.libKind;draw()">← ${KIND[st.libKind]||"资料"}</span><h2>${esc(it.zh)}</h2><div class="meta">${esc(it.en||"")} · ${KIND[it.kind]||""}</div>${it.toxic?`<div class="warn">⚠️ 有毒，不要入口</div>`:""}${it.warn?`<div class="warn">⚠️ ${esc(it.warn)}</div>`:""}`,
-    (it.rows||[]).map(([k,v])=>`<div class="kv"><b>${esc(k)}</b>${esc(v)}</div>`).join("")+(it.lore?`<div class="kv"><b>传说</b>${esc(it.lore)}</div>`:"")];}
+    (it.rows||[]).map(([k,v])=>`<div class="kv"><b>${esc(k)}</b>${esc(v)}</div>`).join("")+(it.lore?`<div class="kv"><b>传说</b>${esc(it.lore)}</div>`:"")+(it.extra||[]).map((x)=>`<div class="sec">${esc(x.title||"补充")}</div>${x.warn?`<div class="warn">⚠️ ${esc(x.warn)}</div>`:""}`+(x.rows||[]).filter((r)=>r[1]).map(([k,v])=>`<div class="kv"><b>${esc(k)}</b>${esc(v)}</div>`).join("")).join("")];}
   const list=libList();
-  return[`<h2>${KIND[st.libKind]}</h2><div class="meta"><span id="libN">${list.length}</span> 条</div><input class="in q" type="search" enterkeyhint="search" placeholder="搜名字、英文、功效……" value="${esc(st.q)}" oninput="if(!event.isComposing)libFilter(this.value)" oncompositionend="libFilter(this.value)">`,
+  return[`<h2>${KIND[st.libKind]}</h2><div class="meta" id="libN">${libCount(list)}</div><div class="qbox"><input class="in q" type="search" enterkeyhint="search" autocomplete="off" placeholder="搜名字、英文、功效……" value="${esc(st.q)}"><i class="qx" onclick="const i=this.previousElementSibling;i.value='';libFilter(i,1)">×</i></div>`,
     `<div id="libRows">${libRows(list)}</div>`];
 }
-function libList(){const w=st.q.trim().toLowerCase();return D.lib.filter((it)=>it.kind===st.libKind&&(!w||[it.zh,it.en,...(it.alias||[]),...(it.tags||[])].join(" ").toLowerCase().includes(w)))}
-function libRows(list){return list.slice(0,120).map((it)=>`<button class="row" onclick='st.id=${JSON.stringify(it.zh)};draw()'>${esc(it.zh)}<small>${esc(it.en||"")}</small></button>`).join("")}
-// 打字时只换下面的列表，不重画整页：输入框不被换掉，键盘和拼音都不会断
-function libFilter(v){st.q=v;clearTimeout(window._q);window._q=setTimeout(()=>{const list=libList();$("libRows").innerHTML=libRows(list);$("libN").textContent=list.length;save()},200)}
+// 名字对上的排前面，功效、用法、说明里提到的排后面
+const libName=(it)=>[it.zh,it.en,...(it.alias||[])].join(" ").toLowerCase();
+const libText=(it)=>it._t||(it._t=[...(it.tags||[]),...(it.rows||[]).map((r)=>r[1]),it.lore||"",...(it.extra||[]).flatMap((x)=>(x.rows||[]).map((r)=>r[1]))].join(" ").toLowerCase());
+function libList(){const ws=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean),all=D.lib.filter((it)=>it.kind===st.libKind);
+  if(!ws.length)return all;const a=[],b=[];
+  for(const it of all){const n=libName(it),t=n+" "+libText(it);if(!ws.every((w)=>t.includes(w)))continue;(ws.every((w)=>n.includes(w))?a:b).push(it)}
+  return a.concat(b)}
+function libWhere(it,ws){const hit=(v)=>ws.some((w)=>String(v||"").toLowerCase().includes(w));
+  const ks=[...(it.rows||[]),...(it.lore?[["传说",it.lore]]:[]),...(it.extra||[]).flatMap((x)=>x.rows||[])].filter((r)=>hit(r[1])).map((r)=>r[0]);
+  return ks.length?[...new Set(ks)].slice(0,3).join("、")+"里提到":"内容里提到"}
+function libCount(list){const all=D.lib.filter((it)=>it.kind===st.libKind).length;return st.q.trim()?`找到 ${list.length} 条 · 共 ${all} 条`:`${all} 条`}
+function libRows(list){
+  if(!list.length)return`<div class="empty">没找到「${esc(st.q.trim())}」。换个说法试试，英文名、学名、功效都能搜。</div>`;
+  const ws=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return list.slice(0,150).map((it)=>{const hint=ws.length&&!ws.every((w)=>libName(it).includes(w))?(it.tags||[]).filter((t)=>ws.some((w)=>t.toLowerCase().includes(w))).slice(0,3).join("、")||libWhere(it,ws):(it.tags||[]).slice(0,3).join("、");
+    return`<button class="row" onclick='st.id=${JSON.stringify(it.zh)};draw()'>${it.toxic?'<span class="tox">毒</span>':""}${esc(it.zh)}<small>${esc(it.en||"")}</small>${hint?`<span class="hint">${esc(hint)}</span>`:""}</button>`}).join("")
+    +(list.length>150?`<div class="empty">只列了前 150 条，再多打几个字缩小范围。</div>`:"")}
+// 打字时只换下面的列表，不重画整页：输入框不被换掉，键盘和拼音都不会断。
+// 不看 isComposing：iPhone 的中文键盘选完字有时不发最后一次 input，所以几种事件都接，值没变就不动。
+for(const ev of ["input","compositionend","keyup","change"])document.addEventListener(ev,(e)=>{if(e.target.matches&&e.target.matches("input.in.q"))libFilter(e.target)});
+function libFilter(el,now){if(el.value===st.q&&!now)return;st.q=el.value;clearTimeout(window._q);window._q=setTimeout(()=>{const list=libList();$("libRows").innerHTML=libRows(list);$("libN").textContent=libCount(list);$("L").scrollTop=0},now?0:180)}
 
 function draw(){
   const P={"占卜":pageRune,"自我记录":pageNote,"配方":pageRecipe,"资料":pageLib}[st.ch];
   const [l,r]=P?P():[`<h2>巫术</h2>`,`<div class="empty">这一章还空着。仪式、咒语、月相里做过的事，下一步放进来。</div>`];
   const wide=matchMedia("(min-aspect-ratio:1/1)").matches;
-  const keepTa=document.activeElement&&document.activeElement.id==="ta"?$("ta").value:null;
   const typing=document.activeElement&&document.activeElement.classList.contains("w");
   if(!typing){if(wide){$("L").innerHTML=l;$("R").innerHTML=r}else{$("L").innerHTML=l+r;$("R").innerHTML=""}
     document.querySelectorAll("textarea.w").forEach(grow)}
-  if(keepTa!==null&&$("ta"))$("ta").value=keepTa;
   const cur=st.ch==="资料"&&st.id&&!st.id.startsWith("kind:")?"kind:"+st.libKind:st.id;
-  $("nav").innerHTML=st.fold?"":CH.map((c)=>`<div class="ch" onclick='go(${JSON.stringify(c)})'>${c}</div>`+(c===st.ch?subs().map(([id,n])=>`<div class="sub${id===cur?" on":""}" onclick='pick(${JSON.stringify(id)})'>${esc(n)}</div>`).join(""):"")).join("");
+  $("nav").innerHTML=st.fold?"":CH.map((c)=>`<div class="ch" onclick='go(${JSON.stringify(c)})'>${c}</div>`+(c===st.ch?subs().map(([id,n])=>`<div class="sub${id===cur?" on":""}" onclick='pick(${JSON.stringify(id)})'>${subName(n)}</div>`).join(""):"")).join("");
   save();
 }
+// 目录窄：「12/03 诺伦三符」把日子放上面一小行，名字自己一行，不会把「符」挤到下一行
+function subName(n){const m=/^(\d{1,2}\/\d{1,2}(?: \d\d:\d\d)?) (.+)$/.exec(n);return m?`<span class="d">${esc(m[1])}</span>${esc(m[2])}`:esc(n)}
 function go(c){st.ch=c;st.id=c==="资料"?"kind:"+st.libKind:c==="自我记录"?"new":null;st.q="";draw();$("L").scrollTop=0}
 function pick(id){if(id.startsWith("kind:"))st.libKind=id.slice(5),st.q="";st.id=id;draw();$("L").scrollTop=0;$("R").scrollTop=0}
 
