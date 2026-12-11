@@ -239,7 +239,13 @@ $("cloth").innerHTML=CLOTH.map((c)=>`<i style="background-image:url(table/velvet
 cloth(localStorage.getItem("bos.cloth")||"sea");
 
 // ── 开书 ──
-addEventListener("resize",()=>{clearTimeout(window._rs);window._rs=setTimeout(draw,150)});
+// 手机上点开输入框，键盘弹出会触发 resize；这时重画会把输入框换掉，键盘就收回去了。
+// 只在宽度或横竖版式真变了、而且没在打字时才重画。
+let _rsW=innerWidth,_rsWide=matchMedia("(min-aspect-ratio:1/1)").matches;
+addEventListener("resize",()=>{clearTimeout(window._rs);window._rs=setTimeout(()=>{
+  const a=document.activeElement;if(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))return;
+  const w=innerWidth,wide=matchMedia("(min-aspect-ratio:1/1)").matches;
+  if(w===_rsW&&wide===_rsWide)return;_rsW=w;_rsWide=wide;draw()},150)});
 moon();draw();
 for(const [key,path,pickf] of [["runes","/api/runes/book",(d)=>d.items||[]],["notes","/api/witch",(d)=>d.notes||[]],["recipes","/api/witch/data/recipes",(d)=>d],["lib","/api/witch/lib",(d)=>d.items||[]]]){
   cached(path,key).then(({now,later})=>{D[key]=pickf(now);draw();if(later)later.then((d)=>{D[key]=pickf(d);draw()}).catch(()=>{})}).catch((e)=>{if(!D[key]){D[key]=[];toast("有一章没翻开："+e.message);draw()}});
