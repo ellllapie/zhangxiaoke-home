@@ -3051,6 +3051,11 @@ async def witch_note(request: Request):
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", nid):
                 raise HTTPException(400, "不对的笔记")
             await asyncio.to_thread(witch.del_note, nid)
+        elif b.get("op") == "edit":
+            nid = str(b.get("id", ""))
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", nid):
+                raise HTTPException(400, "不对的笔记")
+            await asyncio.to_thread(witch.edit_note, nid, str(b.get("text", ""))[:4000])
         else:
             text = str(b.get("text", ""))[:4000]
             img = str(b.get("img", ""))[:300]
@@ -3061,6 +3066,8 @@ async def witch_note(request: Request):
             await asyncio.to_thread(witch.add_note, text, img, datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "Ella")
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     except Exception as e:
         raise HTTPException(502, f"没存上：{e}")
     return await asyncio.to_thread(witch.get, True)

@@ -64,7 +64,8 @@ class Witch:
             else:
                 cur["lines"].append(line)
         for n in out:
-            n["text"] = "\n".join(n.pop("lines")).strip()
+            # 文件里写给我看的格式说明（<!-- … -->）不是她的字，不画出来
+            n["text"] = re.sub(r"<!--.*?-->", "", "\n".join(n.pop("lines")), flags=re.S).strip()
             n["id"] = f"{n['date']} {n['time']}"
         return [n for n in out if n["text"] or n["img"]]
 
@@ -115,6 +116,29 @@ class Witch:
             block = f"## {when} · {who}\n\n" + (f"![]({img})\n\n" if img else "") + (text + "\n" if text else "")
             return head.rstrip("\n") + "\n\n" + block + ("\n" + rest if rest else "")
         self._edit(NOTES_PATH, NOTES_HEAD, fn, "女巫页笔记")
+
+    def edit_note(self, note_id: str, text: str) -> None:
+        """改一条：标题行和图不动，只换正文。夹在里面的 <!-- 说明 --> 挪到这条后面留着。"""
+        text = re.sub(r"^##", "\\##", text.strip(), flags=re.M)
+
+        def fn(raw: str) -> str:
+            lines = raw.splitlines()
+            heads = [k for k, l in enumerate(lines) if NOTE_HEAD.match(l.strip())]
+            def nid(k):
+                m = NOTE_HEAD.match(lines[k].strip())
+                return f"{m.group(1)} {m.group(2).zfill(5)}"
+            hit = [k for k in heads if nid(k) == note_id]
+            if not hit:
+                raise ValueError("没有这一条")
+            k = hit[0]
+            end = next((h for h in heads if h > k), len(lines))
+            body = lines[k + 1:end]
+            img = next((l.strip() for l in body if IMG.match(l.strip())), "")
+            keep = re.findall(r"<!--.*?-->", "\n".join(body), flags=re.S)
+            block = [lines[k], ""] + ([img, ""] if img else []) + ([text, ""] if text else []) + sum(([c, ""] for c in keep), [])
+            res = "\n".join(lines[:k] + block + lines[end:])
+            return re.sub(r"\n{3,}", "\n\n", res).rstrip() + "\n"
+        self._edit(NOTES_PATH, NOTES_HEAD, fn, "女巫页笔记：改一条")
 
     def del_note(self, note_id: str) -> None:
         def fn(raw: str) -> str:
