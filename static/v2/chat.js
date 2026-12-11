@@ -510,8 +510,21 @@ async function loadHistory(sid, keep = false, older = false) {
   // 版本号要在拿记录之前取：反过来的话，这两步中间回完的那句会被当成已经画过
   const revBefore = api("/api/rev").then((r) => r.rev).catch(() => null);
   let d;
-  try { d = await api(sid ? `/api/sessions/${sid}` : `/api/history?n=${showN}`); }
-  catch (e) { wrap.replaceChildren(el("div", { class: "err" }, e.message)); return; }
+  // 12-11：iPhone 上 fetch 偶尔还没出门就失败（Safari 报「Load failed」，东京日志里一次都没有），
+  // 以前一失败就把先画好的旧记录整页换成一行错，她就什么都看不见了。现在网络那种失败重试两次；
+  // 还是不行，旧的那份留在屏幕上，只在最上面加一行可以点的「没拿到最新的，点一下再试」。
+  const path = sid ? `/api/sessions/${sid}` : `/api/history?n=${showN}`;
+  for (let i = 0; ; i++) {
+    try { d = await api(path); break; }
+    catch (e) {
+      if (e instanceof TypeError && i < 2) { await new Promise((r) => setTimeout(r, 1200 * (i + 1))); continue; }
+      const msg = e instanceof TypeError ? "没拿到最新的记录（网络断了一下），点一下再试" : e.message;
+      const bar = el("div", { class: "err", style: "cursor:pointer" }, msg);
+      bar.onclick = () => { bar.remove(); loadHistory(sid, keep, older); };
+      if (wrap.childElementCount) wrap.prepend(bar); else wrap.replaceChildren(bar);
+      return;
+    }
+  }
   if (main) keepMain(d);
   // 先画的旧的那份还在屏幕上、她已经发出一句在等回：现在整页换掉会把她那句和正在回的话一起抹掉。等这一轮回完再换
   if (busy && !older) { redrawAfterSend = true; historyReady = true; return; }
