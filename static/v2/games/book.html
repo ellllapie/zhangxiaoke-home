@@ -46,6 +46,9 @@ textarea{min-height:12em;resize:vertical}
 .pill.del{margin-left:auto;border-color:rgba(154,59,44,.45);color:#9a3b2c}
 .st .ps{display:block;opacity:.55;font-size:10px}
 textarea::placeholder,input.in::placeholder{color:rgba(74,58,44,.45)}
+input.in.q{-webkit-appearance:none;appearance:none;font-size:16px;line-height:1.5;padding:.35em .1em;margin:.2em 0 .6em;background:transparent;border:0;border-bottom:1px solid rgba(74,58,44,.3);border-radius:0;outline:none;box-shadow:none}
+input.in.q:focus{border-bottom-color:rgba(74,58,44,.6)}
+input.in.q::-webkit-search-cancel-button{-webkit-appearance:none}
 .rtop{display:flex;align-items:center;gap:.6em;position:relative;margin-bottom:.2em}.rtop .meta{margin:0}
 .saved{font:11px system-ui;opacity:.4}
 .more{margin-left:auto;background:none;border:0;font:18px/1 system-ui;color:inherit;opacity:.45;padding:2px 4px;cursor:pointer}
@@ -196,10 +199,14 @@ function pageLib(){
   if(st.id&&!st.id.startsWith("kind:")){const it=D.lib.find((x)=>x.zh===st.id);if(it)return[
     `<span class="back" onclick="st.id='kind:'+st.libKind;draw()">← ${KIND[st.libKind]||"资料"}</span><h2>${esc(it.zh)}</h2><div class="meta">${esc(it.en||"")} · ${KIND[it.kind]||""}</div>${it.toxic?`<div class="warn">⚠️ 有毒，不要入口</div>`:""}${it.warn?`<div class="warn">⚠️ ${esc(it.warn)}</div>`:""}`,
     (it.rows||[]).map(([k,v])=>`<div class="kv"><b>${esc(k)}</b>${esc(v)}</div>`).join("")+(it.lore?`<div class="kv"><b>传说</b>${esc(it.lore)}</div>`:"")];}
-  const w=st.q.trim().toLowerCase(),list=D.lib.filter((it)=>it.kind===st.libKind&&(!w||[it.zh,it.en,...(it.alias||[]),...(it.tags||[])].join(" ").toLowerCase().includes(w)));
-  return[`<h2>${KIND[st.libKind]}</h2><div class="meta">${list.length} 条</div><input class="in" placeholder="搜名字、英文、功效……" value="${esc(st.q)}" oninput="st.q=this.value;clearTimeout(window._q);window._q=setTimeout(()=>{draw();const i=document.querySelector('input.in');i.focus();i.setSelectionRange(99,99)},250)">`,
-    list.slice(0,120).map((it)=>`<button class="row" onclick='st.id=${JSON.stringify(it.zh)};draw()'>${esc(it.zh)}<small>${esc(it.en||"")}</small></button>`).join("")];
+  const list=libList();
+  return[`<h2>${KIND[st.libKind]}</h2><div class="meta"><span id="libN">${list.length}</span> 条</div><input class="in q" type="search" enterkeyhint="search" placeholder="搜名字、英文、功效……" value="${esc(st.q)}" oninput="if(!event.isComposing)libFilter(this.value)" oncompositionend="libFilter(this.value)">`,
+    `<div id="libRows">${libRows(list)}</div>`];
 }
+function libList(){const w=st.q.trim().toLowerCase();return D.lib.filter((it)=>it.kind===st.libKind&&(!w||[it.zh,it.en,...(it.alias||[]),...(it.tags||[])].join(" ").toLowerCase().includes(w)))}
+function libRows(list){return list.slice(0,120).map((it)=>`<button class="row" onclick='st.id=${JSON.stringify(it.zh)};draw()'>${esc(it.zh)}<small>${esc(it.en||"")}</small></button>`).join("")}
+// 打字时只换下面的列表，不重画整页：输入框不被换掉，键盘和拼音都不会断
+function libFilter(v){st.q=v;clearTimeout(window._q);window._q=setTimeout(()=>{const list=libList();$("libRows").innerHTML=libRows(list);$("libN").textContent=list.length;save()},200)}
 
 function draw(){
   const P={"占卜":pageRune,"自我记录":pageNote,"配方":pageRecipe,"资料":pageLib}[st.ch];
