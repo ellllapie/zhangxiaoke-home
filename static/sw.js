@@ -17,8 +17,9 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 // /g/ 是她传上来的小游戏（10/19 加）：跟页面代码一样先用手机里的
 const isPage = (u) => u.pathname === "/" || u.pathname === "/v2" || u.pathname.startsWith("/static/v2/") || u.pathname.startsWith("/g/")
   || u.pathname.startsWith("/static/icons/") || u.pathname === "/manifest.webmanifest";
-const isImmutable = (u) => u.pathname.startsWith("/api/files/") || u.pathname.startsWith("/api/img/");
-const isImg = (u) => u.pathname.startsWith("/api/sticker-img/") || u.pathname.startsWith("/api/paint/img/") || u.pathname.startsWith("/api/lagoon/img/");
+// 12-11：表情包也算不会变的：以前每次都要回东京问一遍，几十张一起问，把取聊天记录的请求挤在后面
+const isImmutable = (u) => u.pathname.startsWith("/api/files/") || u.pathname.startsWith("/api/img/") || u.pathname.startsWith("/api/sticker-img/");
+const isImg = (u) => u.pathname.startsWith("/api/paint/img/") || u.pathname.startsWith("/api/lagoon/img/");
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
